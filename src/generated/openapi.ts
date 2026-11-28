@@ -792,7 +792,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Admin only: show a gift code batch and the workspaces that redeemed its codes, never the codes. */
+        /** @description Admin only: show a gift code batch and the ids of the workspaces that redeemed its codes, never the codes. */
         get: operations["gift_code.batch_get"];
         put?: never;
         post?: never;
@@ -8560,13 +8560,15 @@ export interface components {
         GiftCodeRedeemBody: {
             code: components["schemas"]["GiftCode"];
         };
+        /**
+         * @description Ids and a time only: an admin opens the workspace with admin.workspace_get, which records
+         *     the look.
+         */
         GiftCodeRedemption: {
             redeemed_at: string;
             /** @description The owner who redeemed the code. */
             redeemed_by: components["schemas"]["PersonId"];
             workspace_id: components["schemas"]["WorkspaceId"];
-            /** @description None once the workspace is erased. */
-            workspace_name?: string | null;
         };
         /** @description The body half of `github.branch_set`'s input. */
         GitHubBranch: {
