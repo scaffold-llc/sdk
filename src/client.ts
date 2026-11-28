@@ -30,6 +30,11 @@ export interface AppServerOptions {
   clientIp?: string;
 }
 
+export interface AppUserOptions {
+  /** The access token of the user the call acts as, from `app_auth.sign_in`. Check one a request brought with `verifyAccessToken` first. */
+  accessToken: string;
+}
+
 export interface Route {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   path: string;
@@ -41,6 +46,8 @@ export interface Route {
   idempotent?: boolean;
   /** An app user route the app's own server calls with its secret instead of a token. */
   appServer?: boolean;
+  /** An app user route that acts as the user whose access token the call passes. */
+  userToken?: boolean;
 }
 
 /** A failed call, with the same `type` as the HTTP error body. */
@@ -90,7 +97,7 @@ export class List<Page, Item> implements PromiseLike<Page>, AsyncIterable<Item> 
 }
 
 type Input = Record<string, unknown>;
-type CallOptions = WriteOptions & AppServerOptions;
+type CallOptions = WriteOptions & AppServerOptions & Partial<AppUserOptions>;
 
 export interface Scaffold extends Methods {
   source: Methods["source"] & {
@@ -142,11 +149,15 @@ export class Scaffold {
     });
     const url = new URL(this.#baseUrl + path);
     const headers: Record<string, string> = { Accept: "application/json", "Scaffold-Version": this.#version };
+    if (route.userToken) {
+      if (!options.accessToken) throw new TypeError(`${route.method} ${route.path} acts as one of your app's users, so pass { accessToken }, the one app_auth.sign_in answered`);
+      headers.Authorization = `Bearer ${options.accessToken}`;
+    } else if (!route.appServer && this.#token) headers.Authorization = `Bearer ${this.#token}`;
     if (route.appServer) {
       if (options.clientIp !== undefined && this.#appSecret === undefined) throw new TypeError(`clientIp needs appSecret or SCAFFOLD_AUTH_SECRET, so only your server can pass it`);
       if (this.#appSecret !== undefined) headers["Scaffold-App-Secret"] = this.#appSecret;
       if (options.clientIp !== undefined) headers["Scaffold-Client-Ip"] = options.clientIp;
-    } else if (this.#token) headers.Authorization = `Bearer ${this.#token}`;
+    }
     if (route.idempotent) headers["Idempotency-Key"] = options.idempotencyKey ?? crypto.randomUUID();
     let body: BodyInit | undefined;
     if (route.method === "GET" || route.method === "DELETE") {
@@ -167,7 +178,7 @@ export class Scaffold {
         const response = await fetch(url, { method: route.method, headers, body, redirect: "manual", signal: AbortSignal.timeout(this.#timeout) });
         if (response.ok) return await (response.headers.get("Content-Type")?.includes("json") ? response.json() : response.blob());
         error = await failure(response);
-        if (error.status === 401 && !route.appServer && !this.#token) error.message = "no token was sent: pass { token } to new Scaffold() or set SCAFFOLD_TOKEN";
+        if (error.status === 401 && !route.appServer && !route.userToken && !this.#token) error.message = "no token was sent: pass { token } to new Scaffold() or set SCAFFOLD_TOKEN";
       } catch (caught) {
         error = unanswered(caught, `${route.method} ${route.path}`, this.#timeout);
       }

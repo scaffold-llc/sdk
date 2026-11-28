@@ -12,9 +12,13 @@ const spec = read("crates/server/openapi.json");
 const catalog = read("web/src/site/docs/catalog.json");
 const HEADER = "// Generated from crates/server/openapi.json and web/src/site/docs/catalog.json by npm run generate. Do not edit.\n";
 // The names src/index.ts exports itself, which no API type may take.
-const RUNTIME_NAMES = new Set(["Scaffold", "ScaffoldError", "ScaffoldOptions", "List", "WriteOptions", "AppServerOptions", "ErrorCode", "API_VERSION", "SignatureError", "WebhookEvent", "CronRun", "RawBody", "VerifyWebhookOptions", "VerifyCronRunOptions"]);
-// The header an app user route takes when the app's own server may call it for its users.
+const RUNTIME_NAMES = new Set(["Scaffold", "ScaffoldError", "ScaffoldOptions", "List", "WriteOptions", "AppServerOptions", "ErrorCode", "API_VERSION", "SignatureError", "WebhookEvent", "CronRun", "RawBody", "VerifyWebhookOptions", "VerifyCronRunOptions", "AppUserOptions", "AccessTokenClaims", "VerifyAccessTokenOptions"]);
+// The headers an app user route takes when the app's own server may call it for its users.
+const APP_SECRET = "Scaffold-App-Secret";
 const CLIENT_IP = "Scaffold-Client-Ip";
+const takesHeader = (operation, name) => (operation.parameters ?? []).some((parameter) => parameter.in === "header" && parameter.name === name);
+/** Whether the call acts as the app user whose access token it carries. */
+const asAppUser = (operation) => (operation.security ?? []).some((scheme) => "appUserAuth" in scheme);
 
 const write = (name, text) => writeFileSync(new URL(name, generated), foldDocs(HEADER + text));
 const schemaAt = (ref) => spec.components.schemas[ref.split("/").pop()];
@@ -70,26 +74,30 @@ function method(command) {
   const fieldNames = (command.fields ?? []).map((field) => field.name);
   const list = Boolean(json) && command.read && fieldNames.includes("starting_after") && fieldNames.includes("limit");
   const idempotent = parameters.some((parameter) => parameter.in === "header" && parameter.name === "Idempotency-Key");
-  const appServer = parameters.some((parameter) => parameter.in === "header" && parameter.name === CLIENT_IP);
+  const appServer = takesHeader(operation, APP_SECRET);
+  const userToken = asAppUser(operation);
+  const options = [...(idempotent ? ["WriteOptions"] : []), ...(takesHeader(operation, CLIENT_IP) ? ["AppServerOptions"] : []), ...(userToken ? ["AppUserOptions"] : [])];
 
   const unbuilt = command.implemented ? "" : " Not built yet, so it answers 501 `not_implemented`.";
   const doc = `${command.description}${unbuilt} \`${method} ${path}\``;
   if (doc.includes("*/")) throw new Error(`${command.name}'s description would end its doc comment`);
-  const args = [`input${required ? "" : "?"}: ${input}`, ...(idempotent ? ["options?: WriteOptions"] : appServer ? ["options?: AppServerOptions"] : [])].join(", ");
+  // The user's access token is the one option a call cannot leave out.
+  const args = [`input${required ? "" : "?"}: ${input}`, ...(options.length ? [`options${userToken ? "" : "?"}: ${options.join(" & ")}`] : [])].join(", ");
   return {
     resource,
     action,
-    route: `{ method: "${method}", path: "${path}"${list ? ", list: true" : ""}${zip ? `, zip: "${zip[0]}"` : ""}${idempotent ? ", idempotent: true" : ""}${appServer ? ", appServer: true" : ""} }`,
+    route: `{ method: "${method}", path: "${path}"${list ? ", list: true" : ""}${zip ? `, zip: "${zip[0]}"` : ""}${idempotent ? ", idempotent: true" : ""}${appServer ? ", appServer: true" : ""}${userToken ? ", userToken: true" : ""} }`,
     signature: `    /** ${doc} */\n    ${action}(${args}): ${list ? `List<${answer}, ${answer}["data"][number]>` : `Promise<${answer}>`};`,
   };
 }
 
-/** Whether the app's own server calls `command` for its users: an app user route that takes their address and no user's token. */
+/** Whether the app's own server calls `command` for its users: an app user route that takes the app's secret or a user's access token. A stream is not a call that answers once. */
 function forAppServers(command) {
   if (command.audience !== "app_user") return false;
   const { operation } = operations.get(command.name) ?? {};
-  const takesAddress = (operation?.parameters ?? []).some((parameter) => parameter.in === "header" && parameter.name === CLIENT_IP);
-  return takesAddress && !(operation.security ?? []).some((scheme) => "appUserAuth" in scheme);
+  if (!operation) return false;
+  const stream = Object.values(operation.responses).some((response) => response.content?.["text/event-stream"]);
+  return !stream && (takesHeader(operation, APP_SECRET) || asAppUser(operation));
 }
 
 const resources = new Map();
@@ -102,7 +110,7 @@ for (const command of catalog.commands.filter((command) => command.audience === 
 const codes = [...new Set(catalog.errors.map((error) => error.type))];
 write(
   "methods.ts",
-  `import type { AppServerOptions, List, Route, WriteOptions } from "../client.js";
+  `import type { AppServerOptions, AppUserOptions, List, Route, WriteOptions } from "../client.js";
 import type { operations } from "./openapi.js";
 
 /** Every \`code\` a failed call can answer with. */

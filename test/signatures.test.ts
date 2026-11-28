@@ -1,9 +1,10 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { SignatureError, verifyCronRun, verifyWebhook } from "../src/index.js";
+import { SignatureError, verifyAccessToken, verifyCronRun, verifyWebhook } from "../src/index.js";
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 test("verifyWebhook answers the event of a body the platform signed, and refuses a changed body, another secret, a stale signature and no signature", async () => {
@@ -56,4 +57,36 @@ test("verifyCronRun answers the run a project key signed for this path and body,
   await expect(verify(await signed({}, project.privateKey, { alg: "none", kid: "key_1" }))).rejects.toThrow(/ES256/);
   await expect(verify("")).rejects.toThrow(SignatureError);
   expect(jwksReads).toBe(1);
+});
+
+test("verifyAccessToken answers who an access token of this project is for, reading its keys once, and refuses another project's, a cron signature, an expired one and another key's", async () => {
+  const authUrl = "https://scaffold.llc/v1/projects/prj_7/auth";
+  const base64Url = (bytes: Uint8Array | string) => Buffer.from(bytes).toString("base64url");
+  const project = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const stranger = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const { x, y } = await crypto.subtle.exportKey("jwk", project.publicKey);
+  const jwksReads: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    jwksReads.push(url);
+    return Response.json({ keys: [{ kty: "EC", crv: "P-256", alg: "ES256", use: "sig", kid: "key_7", x, y }] });
+  });
+
+  const now = Math.floor(Date.now() / 1000);
+  const user = { iss: authUrl, aud: "prj_7", sub: "usr_1", exp: now + 900, iat: now, jti: "0b7c", session_id: "ses_1", email: "grace@example.com", role: "authenticated" };
+  const token = async (claims: Record<string, unknown> = {}, key = project.privateKey) => {
+    const message = `${base64Url(JSON.stringify({ typ: "JWT", alg: "ES256", kid: "key_7" }))}.${base64Url(JSON.stringify({ ...user, ...claims }))}`;
+    return `${message}.${base64Url(new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(message))))}`;
+  };
+
+  // With no authUrl or SCAFFOLD_AUTH_URL, the project's own address issues its tokens.
+  await expect(verifyAccessToken(await token(), { projectId: "prj_7" })).resolves.toEqual(user);
+  vi.stubEnv("SCAFFOLD_PROJECT_ID", "prj_7");
+  vi.stubEnv("SCAFFOLD_AUTH_URL", authUrl);
+  await expect(verifyAccessToken(`Bearer ${await token()}`)).resolves.toMatchObject({ sub: "usr_1", email: "grace@example.com" });
+  await expect(verifyAccessToken(await token(), { projectId: "prj_8", authUrl })).rejects.toThrow(/is for prj_7, not prj_8/);
+  await expect(verifyAccessToken(await token({ aud: "https://pinecrest.scaffold.host/api/cron" }))).rejects.toThrow(SignatureError);
+  await expect(verifyAccessToken(await token({ exp: now - 1 }))).rejects.toThrow(/the access token has expired/);
+  await expect(verifyAccessToken(await token({}, stranger.privateKey))).rejects.toThrow(/none of the project's keys/);
+  await expect(verifyAccessToken(undefined)).rejects.toThrow(SignatureError);
+  expect(jwksReads).toEqual([`${authUrl}/.well-known/jwks.json`]);
 });

@@ -101,9 +101,61 @@ export async function verifyCronRun(body: RawBody, signature: string | null | un
   const authUrl = options.authUrl ?? env?.SCAFFOLD_AUTH_URL;
   if (!appUrl || !authUrl) throw new TypeError("verifyCronRun needs appUrl and authUrl, or SCAFFOLD_APP_URL and SCAFFOLD_AUTH_URL, which every deployed app gets");
   const payload = bytesOf(body);
-  const claims = await verifyJwt(signature ?? "", authUrl, appUrl.replace(/\/+$/, "") + path);
+  const claims = await verifyJwt(signature ?? "", authUrl, appUrl.replace(/\/+$/, "") + path, "the signature");
   if (claims.body_sha256 !== hex(await crypto.subtle.digest("SHA-256", payload))) throw new SignatureError("the signature is for another body");
   return json<CronRun>(payload, "the signed body");
+}
+
+/** What an access token says about the app user who holds it. */
+export interface AccessTokenClaims {
+  /** The user's id. */
+  sub: string;
+  email: string;
+  /** `authenticated` for a signed-in user. */
+  role: string;
+  /** The session the token belongs to, which `app_auth.sign_out` ends. */
+  session_id: string;
+  /** Unix seconds the token stops working at: trade the refresh token for a new pair with `app_auth.token_refresh`. */
+  exp: number;
+  iat: number;
+  jti: string;
+  /** The project's auth URL. */
+  iss: string;
+  /** The project's id. */
+  aud: string;
+}
+
+export interface VerifyAccessTokenOptions {
+  /** The project the token must be for. Defaults to `SCAFFOLD_PROJECT_ID`, which every app gets. */
+  projectId?: string;
+  /** The address that issues the project's tokens. Defaults to `SCAFFOLD_AUTH_URL`, which every app gets, or the project's own at `https://scaffold.llc`. */
+  authUrl?: string;
+}
+
+/**
+ * Who a request is from: the claims of an app user's access token, once one of the project's keys signed it for this project and it is in date. Takes the token alone or an `Authorization` header's `Bearer <token>`. The project's public keys are read once and kept, so checking a request calls nothing. Throws a `SignatureError` otherwise: trade the refresh token with `app_auth.token_refresh`, or ask the user to sign in.
+ *
+ * It does not see a session ended since the token was made, which lasts until `exp`; `app_auth.user_get` asks Scaffold.
+ *
+ * @example
+ * // A Next.js middleware, or any handler with a Request
+ * export async function middleware(request: NextRequest) {
+ *   try {
+ *     const user = await verifyAccessToken(request.cookies.get("access_token")?.value);
+ *     console.log(`${user.email} is ${user.sub}`);
+ *   } catch (err) {
+ *     if (err instanceof SignatureError) return NextResponse.redirect(new URL("/sign-in", request.url));
+ *     throw err;
+ *   }
+ * }
+ */
+export async function verifyAccessToken(token: string | null | undefined, options: VerifyAccessTokenOptions = {}): Promise<AccessTokenClaims> {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  const projectId = options.projectId ?? env?.SCAFFOLD_PROJECT_ID;
+  if (!projectId) throw new TypeError("verifyAccessToken needs projectId, or SCAFFOLD_PROJECT_ID, which every deployed app gets");
+  const authUrl = options.authUrl ?? env?.SCAFFOLD_AUTH_URL ?? `https://scaffold.llc/v1/projects/${projectId}/auth`;
+  const claims = await verifyJwt((token ?? "").replace(/^Bearer +/i, ""), authUrl, projectId, "the access token");
+  return claims as unknown as AccessTokenClaims;
 }
 
 const KEYS_MAX_AGE_MS = 10 * 60_000;
@@ -127,26 +179,26 @@ async function signingKey(issuer: string, kid: string): Promise<CryptoKey | unde
   return imported.get(kid);
 }
 
-function base64Url(text: string): Uint8Array<ArrayBuffer> {
+function base64Url(text: string, what: string): Uint8Array<ArrayBuffer> {
   try {
     if (!/^[\w-]+$/.test(text)) throw new TypeError("not base64url");
     return Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
   } catch {
-    throw new SignatureError("the signature is not a JWT");
+    throw new SignatureError(`${what} is not a JWT`);
   }
 }
 
-/** The claims of `token` once one of `issuer`'s keys signed it for `audience` and it is in date. Only ES256 is taken, so a token naming `none` or a shared secret is refused. */
-async function verifyJwt(token: string, issuer: string, audience: string): Promise<Record<string, unknown>> {
+/** The claims of `token`, named `what` in errors, once one of `issuer`'s keys signed it for `audience` and it is in date. Only ES256 is taken, so a token naming `none` or a shared secret is refused. */
+async function verifyJwt(token: string, issuer: string, audience: string, what: string): Promise<Record<string, unknown>> {
   const [header, payload, signature, extra] = token.split(".");
-  if (!header || !payload || !signature || extra !== undefined) throw new SignatureError("the signature is missing or is not a JWT");
-  const { alg, kid } = json<{ alg?: unknown; kid?: unknown }>(base64Url(header), "the signature's header");
-  if (alg !== "ES256" || typeof kid !== "string") throw new SignatureError("the signature is not an ES256 JWT with a key id");
+  if (!header || !payload || !signature || extra !== undefined) throw new SignatureError(`${what} is missing or is not a JWT`);
+  const { alg, kid } = json<{ alg?: unknown; kid?: unknown }>(base64Url(header, what), `${what}'s header`);
+  if (alg !== "ES256" || typeof kid !== "string") throw new SignatureError(`${what} is not an ES256 JWT with a key id`);
   const key = await signingKey(issuer, kid);
-  if (!key || !(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, base64Url(signature), encoder.encode(`${header}.${payload}`)))) throw new SignatureError("none of the project's keys signed this");
-  const claims = json<Record<string, unknown>>(base64Url(payload), "the signature's claims");
-  if (claims.iss !== issuer) throw new SignatureError("the signature is from another project");
-  if (claims.aud !== audience) throw new SignatureError(`the signature is for ${String(claims.aud)}, not ${audience}`);
-  if (typeof claims.exp !== "number" || claims.exp <= Date.now() / 1000) throw new SignatureError("the signature has expired");
+  if (!key || !(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, base64Url(signature, what), encoder.encode(`${header}.${payload}`)))) throw new SignatureError("none of the project's keys signed this");
+  const claims = json<Record<string, unknown>>(base64Url(payload, what), `${what}'s claims`);
+  if (claims.iss !== issuer) throw new SignatureError(`${what} is from another project`);
+  if (claims.aud !== audience) throw new SignatureError(`${what} is for ${String(claims.aud)}, not ${audience}`);
+  if (typeof claims.exp !== "number" || claims.exp <= Date.now() / 1000) throw new SignatureError(`${what} has expired`);
   return claims;
 }

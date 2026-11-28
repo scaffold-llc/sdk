@@ -175,6 +175,22 @@ describe("signing an app's users in from its server", () => {
     expect(headers("Authorization")).toEqual([null, null]);
   });
 
+  test("acts as a user with their access token in place of the token, refreshes with the secret alone, and refuses to act as nobody", async () => {
+    const scaffold = new Scaffold({ token: "scf_live_a", appSecret: "sas_given" });
+    await scaffold.app_auth.user_get({ project_id: "prj_1" }, { accessToken: "eyJ.user.token" });
+    await scaffold.app_auth.password_change({ project_id: "prj_1", current_password: "a long passphrase", password: "a longer passphrase" }, { accessToken: "eyJ.user.token", clientIp: "203.0.113.7" });
+    await scaffold.app_auth.token_refresh({ project_id: "prj_1", refresh_token: "art_1" });
+    const headers = (name: string) => sent.map((call) => call.headers.get(name));
+    expect(sent.map(({ method, url }) => `${method} ${url.pathname}`)).toEqual(["GET /v1/projects/prj_1/auth/user", "POST /v1/projects/prj_1/auth/password", "POST /v1/projects/prj_1/auth/token"]);
+    expect(headers("Authorization")).toEqual(["Bearer eyJ.user.token", "Bearer eyJ.user.token", null]);
+    expect(headers("Scaffold-App-Secret")).toEqual([null, "sas_given", "sas_given"]);
+    expect(sent[2]!.body).toEqual({ refresh_token: "art_1" });
+
+    // @ts-expect-error the access token cannot be left out
+    await expect(scaffold.app_auth.sign_out({ project_id: "prj_1" })).rejects.toThrow(/accessToken/);
+    expect(sent).toHaveLength(3);
+  });
+
   test("refuses a user's address without the secret, before sending anything", async () => {
     const scaffold = new Scaffold({ token: "scf_live_a" });
     await expect(scaffold.app_auth.sign_up({ project_id: "prj_1", email: "grace@example.com", password: "a long passphrase" }, { clientIp: "203.0.113.7" })).rejects.toThrow(TypeError);

@@ -1,5 +1,5 @@
 // Generated from crates/server/openapi.json and web/src/site/docs/catalog.json by npm run generate. Do not edit.
-import type { AppServerOptions, List, Route, WriteOptions } from "../client.js";
+import type { AppServerOptions, AppUserOptions, List, Route, WriteOptions } from "../client.js";
 import type { operations } from "./openapi.js";
 
 /** Every `code` a failed call can answer with. */
@@ -221,6 +221,12 @@ export const COMMANDS = {
   app_auth: {
     sign_up: { method: "POST", path: "/v1/projects/{project_id}/auth/sign-up", appServer: true },
     sign_in: { method: "POST", path: "/v1/projects/{project_id}/auth/sign-in", appServer: true },
+    token_refresh: { method: "POST", path: "/v1/projects/{project_id}/auth/token", appServer: true },
+    sign_out: { method: "POST", path: "/v1/projects/{project_id}/auth/sign-out", userToken: true },
+    session_list: { method: "GET", path: "/v1/projects/{project_id}/auth/sessions", userToken: true },
+    session_revoke: { method: "DELETE", path: "/v1/projects/{project_id}/auth/sessions/{session_id}", userToken: true },
+    user_get: { method: "GET", path: "/v1/projects/{project_id}/auth/user", userToken: true },
+    jwks_get: { method: "GET", path: "/v1/projects/{project_id}/auth/.well-known/jwks.json", appServer: true },
     user_list: { method: "GET", path: "/v1/projects/{project_id}/auth/users", list: true },
     user_show: { method: "GET", path: "/v1/projects/{project_id}/auth/users/{user_id}" },
     user_unlock: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/unlock", idempotent: true },
@@ -245,6 +251,7 @@ export const COMMANDS = {
     email_test_send: { method: "POST", path: "/v1/projects/{project_id}/auth/email-tests", idempotent: true },
     verify: { method: "POST", path: "/v1/projects/{project_id}/auth/verify", appServer: true },
     password_reset: { method: "POST", path: "/v1/projects/{project_id}/auth/password-reset", appServer: true },
+    password_change: { method: "POST", path: "/v1/projects/{project_id}/auth/password", appServer: true, userToken: true },
   },
   email: {
     send: { method: "POST", path: "/v1/projects/{project_id}/email", idempotent: true },
@@ -724,6 +731,18 @@ export interface Methods {
     sign_up(input: operations["app_auth.sign_up"]["parameters"]["path"] & NonNullable<operations["app_auth.sign_up"]["requestBody"]>["content"]["application/json"], options?: AppServerOptions): Promise<operations["app_auth.sign_up"]["responses"][200]["content"]["application/json"]>;
     /** Sign a user in to a project's app with email and password, once they have confirmed their email, answering a one hour access token and a refresh token. `POST /v1/projects/{project_id}/auth/sign-in` */
     sign_in(input: operations["app_auth.sign_in"]["parameters"]["path"] & NonNullable<operations["app_auth.sign_in"]["requestBody"]>["content"]["application/json"], options?: AppServerOptions): Promise<operations["app_auth.sign_in"]["responses"][200]["content"]["application/json"]>;
+    /** Trade an app user's refresh token for new tokens. Each refresh token works once: presenting a spent one ends its session, except a retry within 10 seconds whose new tokens were never used. `POST /v1/projects/{project_id}/auth/token` */
+    token_refresh(input: operations["app_auth.token_refresh"]["parameters"]["path"] & NonNullable<operations["app_auth.token_refresh"]["requestBody"]>["content"]["application/json"]): Promise<operations["app_auth.token_refresh"]["responses"][200]["content"]["application/json"]>;
+    /** End the session of the app user's access token. `POST /v1/projects/{project_id}/auth/sign-out` */
+    sign_out(input: operations["app_auth.sign_out"]["parameters"]["path"], options: AppUserOptions): Promise<operations["app_auth.sign_out"]["responses"][200]["content"]["application/json"]>;
+    /** List the app user's live sessions, marking the one of this access token. `GET /v1/projects/{project_id}/auth/sessions` */
+    session_list(input: operations["app_auth.session_list"]["parameters"]["path"], options: AppUserOptions): Promise<operations["app_auth.session_list"]["responses"][200]["content"]["application/json"]>;
+    /** End one of the app user's sessions, like one on a lost device. `DELETE /v1/projects/{project_id}/auth/sessions/{session_id}` */
+    session_revoke(input: operations["app_auth.session_revoke"]["parameters"]["path"], options: AppUserOptions): Promise<operations["app_auth.session_revoke"]["responses"][200]["content"]["application/json"]>;
+    /** Show the app user of the access token. `GET /v1/projects/{project_id}/auth/user` */
+    user_get(input: operations["app_auth.user_get"]["parameters"]["path"], options: AppUserOptions): Promise<operations["app_auth.user_get"]["responses"][200]["content"]["application/json"]>;
+    /** The public keys that verify a project's access tokens, as a JWKS. `GET /v1/projects/{project_id}/auth/.well-known/jwks.json` */
+    jwks_get(input: operations["app_auth.jwks_get"]["parameters"]["path"]): Promise<operations["app_auth.jwks_get"]["responses"][200]["content"]["application/json"]>;
     /** List a project's app users in id order, a page at a time, with their status, last sign-in and live sessions, filtered by name or email and status. Counts the matches and all users. `GET /v1/projects/{project_id}/auth/users` */
     user_list(input: operations["app_auth.user_list"]["parameters"]["path"] & NonNullable<operations["app_auth.user_list"]["parameters"]["query"]>): List<operations["app_auth.user_list"]["responses"][200]["content"]["application/json"], operations["app_auth.user_list"]["responses"][200]["content"]["application/json"]["data"][number]>;
     /** Show one app user: status, lock end, sign-up, last sign-in, sign-in methods and, while unconfirmed, when they are deleted. `GET /v1/projects/{project_id}/auth/users/{user_id}` */
@@ -772,6 +791,8 @@ export interface Methods {
     verify(input: operations["app_auth.verify"]["parameters"]["path"] & NonNullable<operations["app_auth.verify"]["requestBody"]>["content"]["application/json"], options?: AppServerOptions): Promise<operations["app_auth.verify"]["responses"][200]["content"]["application/json"]>;
     /** Set a new password with the link token or code of a recovery email. Every session of the user ends and a new one starts. Wrong codes lock as for app_auth.verify. `POST /v1/projects/{project_id}/auth/password-reset` */
     password_reset(input: operations["app_auth.password_reset"]["parameters"]["path"] & NonNullable<operations["app_auth.password_reset"]["requestBody"]>["content"]["application/json"], options?: AppServerOptions): Promise<operations["app_auth.password_reset"]["responses"][200]["content"]["application/json"]>;
+    /** Change the signed-in app user's password, given the current one. Their other sessions end. `POST /v1/projects/{project_id}/auth/password` */
+    password_change(input: operations["app_auth.password_change"]["parameters"]["path"] & NonNullable<operations["app_auth.password_change"]["requestBody"]>["content"]["application/json"], options: AppServerOptions & AppUserOptions): Promise<operations["app_auth.password_change"]["responses"][200]["content"]["application/json"]>;
   };
   email: {
     /** Email one person from a project's app, like a receipt or a reminder, with the project's name as the sender. It counts against the workspace's monthly quota and the project's 100 an hour. `POST /v1/projects/{project_id}/email` */
