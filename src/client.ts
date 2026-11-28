@@ -93,7 +93,7 @@ type CallOptions = WriteOptions & AppServerOptions;
 
 export interface Scaffold extends Methods {
   source: Methods["source"] & {
-    /** Upload a folder's files, read from disk and sent with `source.upload_files`, leaving out `node_modules` and folders whose name starts with a dot, like `.git`. Every file must be UTF-8 text and not a link, at most 10,000 files and 67 MB as JSON; for images, other binary files or bigger folders, zip the folder and pass it as `archive`. Needs Node. */
+    /** Upload a folder's files, read from disk and sent with `source.upload_files`, leaving out `node_modules`, a `target` folder beside a `Cargo.toml` and folders whose name starts with a dot, like `.git`. Every file must be UTF-8 text and not a link, at most 10,000 files and 67 MB as JSON; for images, other binary files or bigger folders, zip the folder and pass it as `archive`. Needs Node. */
     upload(input: operations["source.upload_files"]["parameters"]["path"] & { dir: string }, options?: WriteOptions): ReturnType<Methods["source"]["upload_files"]>;
   };
 }
@@ -210,9 +210,12 @@ async function readFolder(dir: string): Promise<Record<string, string>> {
   let count = 0;
   let body = 0;
   const walk = async (folder: string): Promise<void> => {
-    for (const entry of await readdir(`${dir}/${folder}`, { withFileTypes: true })) {
+    const entries = await readdir(`${dir}/${folder}`, { withFileTypes: true });
+    // Cargo builds into target beside Cargo.toml; a target folder elsewhere may be the app's own.
+    const cargo = entries.some((entry) => entry.isFile() && entry.name === "Cargo.toml");
+    for (const entry of entries) {
       const path = folder + entry.name;
-      if (!entry.isFile() && (entry.name === "node_modules" || entry.name.startsWith("."))) continue;
+      if (!entry.isFile() && (entry.name === "node_modules" || entry.name.startsWith(".") || (cargo && entry.name === "target"))) continue;
       if (entry.isDirectory()) {
         await walk(`${path}/`);
         continue;

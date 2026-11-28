@@ -82,6 +82,22 @@ describe("calling a command", () => {
     }
   });
 
+  test("leaves out the target folder a Rust build makes beside Cargo.toml, but keeps a target folder anywhere else", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "scaffold-sdk-"));
+    try {
+      const files = { "Cargo.toml": '[package]\nname = "shop"', "Cargo.lock": "version = 4", "src/main.rs": "fn main() {}", "target/release/shop.d": "built", "templates/target/page.html": "<p>kept</p>", "web/package.json": "{}", "web/target/index.js": "kept" };
+      for (const [path, text] of Object.entries(files)) {
+        await mkdir(dirname(join(dir, path)), { recursive: true });
+        await writeFile(join(dir, path), text);
+      }
+      await new Scaffold({ token: "scf_live_a" }).source.upload({ project_id: "prj_1", dir });
+      const sentFiles = (sent[0]!.body as { files: Record<string, string> }).files;
+      expect(Object.keys(sentFiles).sort()).toEqual(["Cargo.lock", "Cargo.toml", "src/main.rs", "templates/target/page.html", "web/package.json", "web/target/index.js"]);
+    } finally {
+      await rm(dir, { recursive: true });
+    }
+  });
+
   test("refuses a folder holding a file that is not text, naming it, before sending anything", async () => {
     const dir = await mkdtemp(join(tmpdir(), "scaffold-sdk-"));
     try {

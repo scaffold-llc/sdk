@@ -30,7 +30,7 @@ $env:SCAFFOLD_WORKSPACE = "ws_..."
 
 ### 2. Make the app
 
-A deploy runs a Node app with a `package.json` at the root of its folder, started by its `start` script or its `main` file, and goes live once it accepts connections on `PORT` within 30 seconds. In an empty folder, this makes one in `app`:
+A deploy builds what the root of the app's folder holds, in this order: a Go app from `go.mod`, a Rust app from `Cargo.toml` and `Cargo.lock`, a Node app from `package.json` or a static site from `index.html`. [Deploy and host](https://scaffold.llc/docs/hosting#apps) says what each needs. An app goes live once it accepts connections on `PORT` within 30 seconds. In an empty folder, this makes a Node app in `app`, started by its `main` file:
 
 ```bash
 mkdir app
@@ -125,7 +125,7 @@ const scaffold = new Scaffold({
 - **Lists** like `scaffold.task.list()` answer one page of `data` with `has_more` and `next_cursor` when awaited. Loop with `for await` and the SDK fetches each next page as you reach it.
 - **Errors** throw a `ScaffoldError` with the HTTP status, the error's `type`, `message`, `param`, `requestId` and `details`, `retryAfter` in seconds when the answer asked for a wait, and `doc`, the link to [every type and what to do about it](https://scaffold.llc/docs/errors#types). No answer within `timeout` throws one with status `0` and type `timeout`, and a lost connection type `network`.
 - **Writes** take an idempotency key as a second argument, `{ idempotencyKey: "launch-2026-10-29" }`, so a retried write returns the first result instead of running twice. Without one the SDK sends its own, so its retries of a write never run it twice. A few writes, like `env.set`, take no key, so what they send or answer, like a secret value, is never kept for a replay: running one again is its retry.
-- **Uploads** of a folder, `scaffold.source.upload({ project_id, dir: "app" })`, send its text files, leaving out `node_modules` and dot folders like `.git`. For images or other binary files, zip the folder and pass it as `archive`.
+- **Uploads** of a folder, `scaffold.source.upload({ project_id, dir: "app" })`, send its text files, leaving out `node_modules`, a `target` folder beside a `Cargo.toml` (a Rust build's output) and dot folders like `.git`. For images or other binary files, zip the folder and pass it as `archive`.
 - **Tokens** act as you in their workspace. Use the SDK with a token only from a server or a script, never from code a browser loads.
 - **Your app's users** sign up, sign in and get auth emails through `scaffold.app_auth.sign_up()`, `sign_in()`, `email_send()`, `verify()` and `password_reset()` from your app's server. Pass the user's address as `{ clientIp }` so each user gets their own rate limits; it needs `appSecret`, which Scaffold sets in every server app as `SCAFFOLD_AUTH_SECRET`. Keep it on the server.
 - **Types** for every schema in the API are exported by name, like `import type { Task, Run } from "@scaffold-llc/sdk"`.
