@@ -9177,6 +9177,8 @@ export interface components {
         };
         /** @description The person's checklist in one workspace, its steps always in the order shown. */
         OnboardingChecklist: {
+            /** @description Whether What are you building waits for this person as their first run here: they made the workspace and it was never filled. False for workspaces made before first runs began, for other members, and once a starter was made, even after its removal. @default false */
+            first_run_due?: boolean;
             /**
              * @description While no assistant is connected here: the app the person last approved since joining
              *     this workspace, when they approved it for another workspace instead.
