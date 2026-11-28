@@ -106,6 +106,26 @@ You should see the task and the project, the build's steps, the deploy's address
 
 Run it again within 24 hours and its idempotency keys answer the same board and task instead of adding more. A project's name must be new in its workspace, so change `pinecrest-web` before you run the file again.
 
+## Deploy from the terminal
+
+The package has a `scaffold` command, so a folder ships without a script. With `SCAFFOLD_TOKEN` set, in your app's folder:
+
+```bash
+npx @scaffold-llc/sdk deploy --project prj_...
+```
+
+It zips the folder, uploads it, deploys it and prints the build's steps until the app is live, then its address. It exits 0 only when the deploy went live, so a CI step fails when the build does. `deploy` takes a folder, the current one by default, and remembers the project in that folder's `.scaffold/project.json`, so later commands there need no `--project`:
+
+```bash
+npx @scaffold-llc/sdk projects   # the projects the token can see, with their ids
+npx @scaffold-llc/sdk logs       # the app's output, or the build's steps with --build
+npx @scaffold-llc/sdk env set SESSION_SECRET=change-me PUBLIC_URL=https://pinecrest.example
+npx @scaffold-llc/sdk deploys    # every deploy, newest first
+npx @scaffold-llc/sdk rollback dpl_... --restore-database
+```
+
+Local env files like `.env` stay on your machine: set those values with `env set`, which redeploys a live app once however many you set. Add `--json` to any command and it prints the command's answer as JSON and nothing else, for an assistant or a script to read. With the package installed, the command is `scaffold` in your npm scripts, like `"deploy": "scaffold deploy"`, and `scaffold --help` lists every command and flag.
+
 ## Usage
 
 ```ts
@@ -125,7 +145,7 @@ const scaffold = new Scaffold({
 - **Lists** like `scaffold.task.list()` answer one page of `data` with `has_more` and `next_cursor` when awaited. Loop with `for await` and the SDK fetches each next page as you reach it.
 - **Errors** throw a `ScaffoldError` with the HTTP status, the error's `type`, `message`, `param`, `requestId` and `details`, `retryAfter` in seconds when the answer asked for a wait, and `doc`, the link to [every type and what to do about it](https://scaffold.llc/docs/errors#types). No answer within `timeout` throws one with status `0` and type `timeout`, and a lost connection type `network`.
 - **Writes** take an idempotency key as a second argument, `{ idempotencyKey: "launch-2026-10-29" }`, so a retried write returns the first result instead of running twice. Without one the SDK sends its own, so its retries of a write never run it twice. A few writes, like `env.set`, take no key, so what they send or answer, like a secret value, is never kept for a replay: running one again is its retry.
-- **Uploads** of a folder, `scaffold.source.upload({ project_id, dir: "app" })`, send its text files, leaving out `node_modules`, a `target` folder beside a `Cargo.toml` (a Rust build's output) and dot folders like `.git`. For images or other binary files, zip the folder and pass it as `archive`.
+- **Uploads** of a folder, `scaffold.source.upload({ project_id, dir: "app" })`, send it as one zip, images and other binary files included. They leave out `node_modules`, a `target` folder beside a `Cargo.toml` (a Rust build's output), dot folders like `.git`, and `.env`, `.env.local` and `.env.*.local` files, whose values belong in `env.set`. It needs Node; elsewhere pass your own zip as `archive`.
 - **Tokens** act as you in their workspace. Use the SDK with a token only from a server or a script, never from code a browser loads.
 - **Your app's users** sign up, sign in and get auth emails through `scaffold.app_auth.sign_up()`, `sign_in()`, `email_send()`, `verify()` and `password_reset()` from your app's server. Pass the user's address as `{ clientIp }` so each user gets their own rate limits; it needs `appSecret`, which Scaffold sets in every server app as `SCAFFOLD_AUTH_SECRET`. Keep it on the server.
 - **Webhooks and cron runs** are checked with one call each, on Web Crypto, so it works in Node, Bun, Deno and edge runtimes. `await verifyWebhook(rawBody, request.headers.get("scaffold-signature"), secret)` answers the event, with `data` typed by its `type`, and `await verifyCronRun(rawBody, request.headers.get("scaffold-signature"), "/api/cron")` answers the run. Each throws a `SignatureError` unless Scaffold signed that body in the last 5 minutes. A Stripe event forwarded to `/api/stripe/webhook` takes `verifyWebhook` with its `Stripe-Signature` and `SCAFFOLD_STRIPE_WEBHOOK_SECRET`.

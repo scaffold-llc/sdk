@@ -1,0 +1,102 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { run } from "../src/cli.js";
+import { unzip } from "./unzip.js";
+
+let sent: { call: string; body: unknown }[];
+let answers: unknown[];
+let lines: string[];
+let dir: string;
+
+const out = (line: string) => lines.push(line);
+const failed = (status: number, type: string) => new Response(JSON.stringify({ error: { type, message: `${type} happened`, request_id: "err_1" } }), { status, headers: { "Content-Type": "application/json" } });
+
+beforeEach(async () => {
+  sent = [];
+  answers = [];
+  lines = [];
+  dir = await mkdtemp(join(tmpdir(), "scaffold-cli-"));
+  await writeFile(join(dir, "index.html"), "<h1>Pinecrest</h1>");
+  vi.stubEnv("SCAFFOLD_TOKEN", "scf_live_a");
+  vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
+    sent.push({ call: `${init.method} ${url.pathname}${url.search}`, body: typeof init.body === "string" ? JSON.parse(init.body) : init.body });
+    const answer = answers.shift() ?? {};
+    return answer instanceof Response ? answer : Response.json(answer);
+  });
+  // The wait between two reads of a build's log.
+  vi.stubGlobal("setTimeout", (resume: () => void) => resume());
+});
+
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  await rm(dir, { recursive: true });
+});
+
+test("deploy zips the folder, deploys the upload, follows the build to its live address and remembers the project for that folder", async () => {
+  await writeFile(join(dir, ".env"), "STRIPE_KEY=sk_live");
+  const built = [{ sha256: "ab12" }, { id: "dpl_1", status: "queued" }, { lines: [{ text: "Installing", error: false }], next: 1, done: false }, { lines: [{ text: "Built", error: false }], next: 2, done: true }, { id: "dpl_1", status: "live", url: "https://pinecrest.scaffold.host" }];
+  answers.push(...built);
+  expect(await run(["deploy", dir, "--project", "prj_1", "--release", "npm run migrate"], out)).toBe(0);
+
+  expect(sent.map(({ call }) => call)).toEqual(["PUT /v1/projects/prj_1/sources", "POST /v1/projects/prj_1/deploys", "GET /v1/deploys/dpl_1/logs?kind=build", "GET /v1/deploys/dpl_1/logs?kind=build&after=1", "GET /v1/deploys/dpl_1"]);
+  expect([...unzip(sent[0]!.body as Uint8Array).keys()]).toEqual(["index.html"]);
+  expect(sent[1]!.body).toEqual({ sha256: "ab12", release_command: "npm run migrate" });
+  expect(lines).toEqual([expect.stringMatching(/^Uploading 1 files from .+, 0\.\d kB zipped$/), expect.stringContaining("Left out .env"), "Deploy dpl_1 is queued", "Installing", "Built", "Live at https://pinecrest.scaffold.host"]);
+
+  sent = [];
+  answers.push(...built);
+  expect(await run(["deploy", dir], out)).toBe(0);
+  expect(sent[0]!.call).toBe("PUT /v1/projects/prj_1/sources");
+  expect(JSON.parse(await readFile(join(dir, ".scaffold/project.json"), "utf8"))).toEqual({ project_id: "prj_1" });
+});
+
+test("a deploy that fails exits 1 with its reason, and --json prints the deploy alone", async () => {
+  const deploy = { id: "dpl_1", status: "failed", failure: "npm run build exited with 1", url: "https://pinecrest.scaffold.host" };
+  answers.push({ sha256: "ab12" }, { id: "dpl_1", status: "queued" }, { lines: [{ text: "Installing", error: false }], next: 1, done: true }, deploy);
+  expect(await run(["deploy", dir, "--project", "prj_1"], out)).toBe(1);
+  expect(lines.at(-1)).toBe("Deploy dpl_1 is failed: npm run build exited with 1");
+
+  lines = [];
+  answers.push({ sha256: "ab12" }, { id: "dpl_1", status: "queued" }, { lines: [{ text: "Installing", error: false }], next: 1, done: true }, deploy);
+  expect(await run(["deploy", dir, "--json"], out)).toBe(1);
+  expect(lines.map((line) => JSON.parse(line))).toEqual([deploy]);
+});
+
+test("env set sets each var, holding the redeploy until the last", async () => {
+  expect(await run(["env", "set", "STRIPE_KEY=sk_live", "PUBLIC_URL=https://a.example/?x=1", "--project", "prj_1", "--plain"], out)).toBe(0);
+  expect(sent).toEqual([
+    { call: "POST /v1/projects/prj_1/env", body: { name: "STRIPE_KEY", value: "sk_live", secret: false, deploy: false } },
+    { call: "POST /v1/projects/prj_1/env", body: { name: "PUBLIC_URL", value: "https://a.example/?x=1", secret: false } },
+  ]);
+  expect(lines).toEqual(["Set STRIPE_KEY", "Set PUBLIC_URL"]);
+});
+
+test("logs reads the newest deploy's output, rollback puts a deploy back, and a refusal prints its type and exits 1", async () => {
+  answers.push([{ id: "dpl_2" }, { id: "dpl_1" }], { lines: [{ at: "2026-11-29T01:00:00Z", text: "listening on 8080", error: false }], next: 1, done: false });
+  expect(await run(["logs", "--project", "prj_1", "--range", "1h"], out)).toBe(0);
+  answers.push({ id: "dpl_1", status: "live", url: "https://pinecrest.scaffold.host" });
+  expect(await run(["rollback", "dpl_1", "--restore-database"], out)).toBe(0);
+  expect(sent).toEqual([
+    { call: "GET /v1/projects/prj_1/deploys", body: undefined },
+    { call: "GET /v1/deploys/dpl_2/logs?kind=runtime&range=1h", body: undefined },
+    { call: "POST /v1/deploys/dpl_1/rollback", body: { restore_database: true } },
+  ]);
+  expect(lines).toEqual(["2026-11-29T01:00:00Z listening on 8080", "Deploy dpl_1 is live at https://pinecrest.scaffold.host"]);
+
+  lines = [];
+  answers.push(failed(402, "plan_required"));
+  expect(await run(["rollback", "dpl_1"], out)).toBe(1);
+  expect(lines).toEqual(["plan_required: plan_required happened (err_1)"]);
+});
+
+test("a command line it cannot read prints the usage and exits 2, before calling anything", async () => {
+  for (const args of [[], ["ship"], ["deploy", "--force"], ["env", "set", "NOVALUE"], ["rollback"], ["deploys"]]) {
+    lines = [];
+    expect(await run(args, out), args.join(" ")).toBe(2);
+    expect(lines.join("\n")).toMatch(/scaffold deploy|--project|NAME=value|scaffold deploys/);
+  }
+  expect(sent).toEqual([]);
+});

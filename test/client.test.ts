@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Scaffold, ScaffoldError } from "../src/index.js";
+import { unzip } from "./unzip.js";
 
 interface Sent {
   method: string;
@@ -63,20 +64,30 @@ describe("calling a command", () => {
     expect(sent[0]!.body).toBe(zip);
   });
 
-  test("uploads a folder's text files by path, leaving out node_modules and dot folders", async () => {
+  test("uploads a folder as one zip of its files' exact bytes, leaving out node_modules, dot folders and local .env files", async () => {
     const dir = await mkdtemp(join(tmpdir(), "scaffold-sdk-"));
     try {
-      const files = { "package.json": '{ "main": "server.js" }', "server.js": "listen()", "src/routes/home.js": "export default 1;", ".env.example": "PORT=", "node_modules/a/index.js": "a", ".git/HEAD": "ref", "src/.cache/x.js": "x" };
-      for (const [path, text] of Object.entries(files)) {
+      const logo = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff]);
+      const kept: Record<string, string | Uint8Array> = { "package.json": '{ "main": "server.js" }', "server.js": "listen();".repeat(200), "src/routes/home.js": "export default 1;", ".env.example": "PORT=", ".env.production": "PUBLIC_URL=/", "public/logo.png": logo, "index.html": "﻿<h1>Café</h1>" };
+      const leftOut = { "node_modules/a/index.js": "a", ".git/HEAD": "ref", "src/.cache/x.js": "x", ".env": "STRIPE_KEY=sk_live", ".env.local": "A=1", "src/.env.development.local": "B=2" };
+      for (const [path, content] of Object.entries({ ...kept, ...leftOut })) {
         await mkdir(dirname(join(dir, path)), { recursive: true });
-        await writeFile(join(dir, path), text);
+        await writeFile(join(dir, path), content);
       }
+      // A root file with this name must not be lost to an object's prototype.
+      await writeFile(join(dir, "__proto__"), "kept");
       answers.push(json({ sha256: "ab12" }));
-      await new Scaffold({ token: "scf_live_a" }).source.upload({ project_id: "prj_1", dir }, { idempotencyKey: "upload-1" });
-      expect(sent).toHaveLength(1);
-      expect(`${sent[0]!.method} ${sent[0]!.url.pathname}`).toBe("POST /v1/projects/prj_1/sources/files");
+      const scaffold = new Scaffold({ token: "scf_live_a" });
+      await scaffold.source.upload({ project_id: "prj_1", dir }, { idempotencyKey: "upload-1" });
+      expect(`${sent[0]!.method} ${sent[0]!.url.pathname}`).toBe("PUT /v1/projects/prj_1/sources");
+      expect(sent[0]!.headers.get("Content-Type")).toBe("application/zip");
       expect(sent[0]!.headers.get("Idempotency-Key")).toBe("upload-1");
-      expect(sent[0]!.body).toEqual({ files: { "package.json": '{ "main": "server.js" }', "server.js": "listen()", "src/routes/home.js": "export default 1;", ".env.example": "PORT=" } });
+      const files = unzip(sent[0]!.body as Uint8Array);
+      expect([...files.keys()]).toEqual([...Object.keys(kept), "__proto__"].sort());
+      for (const [path, content] of Object.entries(kept)) expect(files.get(path), path).toEqual(Buffer.from(content));
+
+      await scaffold.source.upload({ project_id: "prj_1", dir });
+      expect(sent[1]!.body, "the same folder zips to the same bytes, so its hash is the same").toEqual(sent[0]!.body);
     } finally {
       await rm(dir, { recursive: true });
     }
@@ -91,35 +102,7 @@ describe("calling a command", () => {
         await writeFile(join(dir, path), text);
       }
       await new Scaffold({ token: "scf_live_a" }).source.upload({ project_id: "prj_1", dir });
-      const sentFiles = (sent[0]!.body as { files: Record<string, string> }).files;
-      expect(Object.keys(sentFiles).sort()).toEqual(["Cargo.lock", "Cargo.toml", "src/main.rs", "templates/target/page.html", "web/package.json", "web/target/index.js"]);
-    } finally {
-      await rm(dir, { recursive: true });
-    }
-  });
-
-  test("refuses a folder holding a file that is not text, naming it, before sending anything", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "scaffold-sdk-"));
-    try {
-      await mkdir(join(dir, "public"));
-      await writeFile(join(dir, "index.html"), "<h1>Pinecrest</h1>");
-      await writeFile(join(dir, "public", "logo.png"), new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff]));
-      await expect(new Scaffold({ token: "scf_live_a" }).source.upload({ project_id: "prj_1", dir })).rejects.toThrow(/public\/logo\.png.*archive/);
-      expect(sent).toEqual([]);
-    } finally {
-      await rm(dir, { recursive: true });
-    }
-  });
-
-  test("sends each file's text exactly, a leading byte order mark and a root file named __proto__ included", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "scaffold-sdk-"));
-    try {
-      await writeFile(join(dir, "index.html"), "﻿<h1>Café</h1>");
-      await writeFile(join(dir, "__proto__"), "kept");
-      await new Scaffold({ token: "scf_live_a" }).source.upload({ project_id: "prj_1", dir });
-      const files = (sent[0]!.body as { files: Record<string, string> }).files;
-      expect(Object.keys(files).sort()).toEqual(["__proto__", "index.html"]);
-      expect(files["index.html"]).toBe("﻿<h1>Café</h1>");
+      expect([...unzip(sent[0]!.body as Uint8Array).keys()]).toEqual(["Cargo.lock", "Cargo.toml", "src/main.rs", "templates/target/page.html", "web/package.json", "web/target/index.js"]);
     } finally {
       await rm(dir, { recursive: true });
     }
@@ -133,7 +116,7 @@ describe("calling a command", () => {
       await writeFile(join(outside, "secret.txt"), "not for the app");
       await symlink(outside, join(dir, "node_modules"), "junction");
       await new Scaffold({ token: "scf_live_a" }).source.upload({ project_id: "prj_1", dir });
-      expect(sent[0]!.body).toEqual({ files: { "index.html": "<h1>Pinecrest</h1>" } });
+      expect([...unzip(sent[0]!.body as Uint8Array).keys()]).toEqual(["index.html"]);
 
       sent = [];
       await symlink(join(outside, "secret.txt"), join(dir, "secret.txt"), "file");
@@ -142,18 +125,6 @@ describe("calling a command", () => {
     } finally {
       await rm(dir, { recursive: true });
       await rm(outside, { recursive: true });
-    }
-  });
-
-  test("refuses a folder whose files as JSON are over one request's limit, before sending anything", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "scaffold-sdk-"));
-    try {
-      // 12 MB of a control character, written as six characters each in JSON: about 72 MB.
-      await writeFile(join(dir, "data.txt"), new Uint8Array(12 * 1024 * 1024).fill(1));
-      await expect(new Scaffold({ token: "scf_live_a" }).source.upload({ project_id: "prj_1", dir })).rejects.toThrow(/67 MB as JSON.*archive/);
-      expect(sent).toEqual([]);
-    } finally {
-      await rm(dir, { recursive: true });
     }
   });
 

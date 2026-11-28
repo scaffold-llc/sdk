@@ -26,6 +26,9 @@
     "dist"
   ],
   "sideEffects": false,
+  "bin": {
+    "scaffold": "dist/bin.js"
+  },
   "engines": {
     "node": ">=20"
   },

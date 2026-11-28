@@ -1,0 +1,160 @@
+import { Scaffold, ScaffoldError } from "./client.js";
+import { node, zipFolder, type NodeFs } from "./folder.js";
+
+interface NodeUtil {
+  parseArgs(config: { args: string[]; options: Record<string, { type: "string" | "boolean"; short?: string }>; allowPositionals: true }): { values: Record<string, string | boolean | undefined>; positionals: string[] };
+}
+
+const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a token from Settings, then Apps and tokens.
+
+  scaffold deploy [folder]         Zip the folder, upload it, deploy it and follow the build to its live address
+  scaffold deploys                 List the project's deploys, newest first
+  scaffold logs [deploy_id]        Print the app's output, or the build's steps with --build
+  scaffold rollback <deploy_id>    Put an earlier deploy back live
+  scaffold env set NAME=value ...  Set env vars, redeploying a live app once
+  scaffold projects                List the projects the token can see, with their ids
+
+  --project <id>       The project. deploy remembers it in the folder's .scaffold/project.json for later commands there
+  --release <command>  deploy: run this before the deploy goes live, like "npx prisma migrate deploy"
+  --build              logs: the build's steps instead of the app's output
+  --range <range>      logs: only the last 15m, 1h, 24h or 7d
+  --restore-database   rollback: put the database back too
+  --plain              env set: not a secret, so env.list shows the value
+  --no-deploy          env set: leave the change for the next deploy
+  --json               Print the command's answer as JSON and nothing else`;
+
+const OPTIONS = {
+  project: { type: "string" },
+  release: { type: "string" },
+  range: { type: "string" },
+  build: { type: "boolean" },
+  "restore-database": { type: "boolean" },
+  plain: { type: "boolean" },
+  "no-deploy": { type: "boolean" },
+  json: { type: "boolean" },
+  help: { type: "boolean", short: "h" },
+} as const;
+
+const projectFile = (folder: string) => `${folder}/.scaffold/project.json`;
+
+/** The project `--project` names, or the one a deploy from `folder` remembered. */
+async function projectOf(named: string | boolean | undefined, folder: string): Promise<string> {
+  if (typeof named === "string") return named;
+  const { readFile } = await node<NodeFs>("node:fs/promises");
+  try {
+    return (JSON.parse(new TextDecoder().decode(await readFile(projectFile(folder)))) as { project_id: string }).project_id;
+  } catch {
+    throw new TypeError("Say which project with --project <id>, which `scaffold projects` lists. `scaffold deploy` then remembers it for its folder.");
+  }
+}
+
+const size = (bytes: number) => (bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} kB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+
+/**
+ * Runs one `scaffold` command, writing each line through `out`. Answers the exit code: 0 when it did what was asked, 1 when Scaffold or the deploy failed, 2 when the command line is wrong.
+ */
+export async function run(args: string[], out: (line: string) => void): Promise<number> {
+  const { parseArgs } = await node<NodeUtil>("node:util");
+  let values: Record<string, string | boolean | undefined>;
+  let positionals: string[];
+  try {
+    ({ values, positionals } = parseArgs({ args, options: OPTIONS, allowPositionals: true }));
+  } catch (error) {
+    out(`${(error as Error).message}\n\n${USAGE}`);
+    return 2;
+  }
+  const [command, ...rest] = positionals;
+  const json = values.json === true;
+  const say = (line: string) => {
+    if (!json) out(line);
+  };
+  const scaffold = new Scaffold();
+
+  /** Each command's answer, and whether it did what was asked. */
+  const commands: Record<string, () => Promise<[answer: unknown, done: boolean]>> = {
+    async deploy() {
+      const folder = rest[0] ?? ".";
+      const project_id = await projectOf(values.project, folder);
+      const { archive, files, leftOut } = await zipFolder(folder);
+      say(`Uploading ${files.length} files from ${folder}, ${size(archive.length)} zipped`);
+      if (leftOut.length) say(`Left out ${leftOut.join(", ")}: set those values with scaffold env set`);
+      const upload = await scaffold.source.upload({ project_id, archive });
+      const { mkdir, writeFile } = await node<NodeFs>("node:fs/promises");
+      await mkdir(`${folder}/.scaffold`, { recursive: true });
+      await writeFile(projectFile(folder), `${JSON.stringify({ project_id }, null, 2)}\n`);
+      const deploy = await scaffold.deploy.create({ project_id, sha256: upload.sha256, release_command: typeof values.release === "string" ? values.release : undefined });
+      say(`Deploy ${deploy.id} is ${deploy.status}`);
+      let after: number | undefined;
+      for (;;) {
+        const page = await scaffold.deploy.logs({ deploy_id: deploy.id, kind: "build", after });
+        for (const line of page.lines) say(line.text);
+        if (page.done) break;
+        after = page.next;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      const built = await scaffold.deploy.get({ deploy_id: deploy.id });
+      say(built.status === "live" ? `Live at ${built.url}` : `Deploy ${built.id} is ${built.status}: ${built.failure ?? "it gave no reason"}`);
+      return [built, built.status === "live"];
+    },
+    async deploys() {
+      const deploys = await scaffold.deploy.list({ project_id: await projectOf(values.project, ".") });
+      for (const deploy of deploys) say(`${deploy.id}  ${deploy.status.padEnd(11)}  ${deploy.created_at}  ${deploy.url}`);
+      return [deploys, true];
+    },
+    async logs() {
+      const deploy_id = rest[0] ?? (await scaffold.deploy.list({ project_id: await projectOf(values.project, ".") }))[0]?.id;
+      if (!deploy_id) throw new TypeError("The project has no deploy yet: run `scaffold deploy`");
+      const page = await scaffold.deploy.logs({ deploy_id, kind: values.build ? "build" : "runtime", range: values.range as "15m" | "1h" | "24h" | "7d" | undefined });
+      for (const line of page.lines) say(line.at ? `${line.at} ${line.text}` : line.text);
+      return [page, true];
+    },
+    async rollback() {
+      if (!rest[0]) throw new TypeError("Say which deploy to put back live: `scaffold deploys` lists them");
+      const deploy = await scaffold.deploy.rollback({ deploy_id: rest[0], restore_database: values["restore-database"] === true ? true : undefined });
+      say(`Deploy ${deploy.id} is ${deploy.status} at ${deploy.url}`);
+      return [deploy, true];
+    },
+    async env() {
+      const pairs = rest.slice(1).map((pair) => [pair.slice(0, Math.max(pair.indexOf("="), 0)), pair.slice(pair.indexOf("=") + 1)] as const);
+      if (rest[0] !== "set" || pairs.length === 0 || pairs.some(([name]) => !name)) throw new TypeError("Set env vars as `scaffold env set NAME=value`, one or several");
+      const project_id = await projectOf(values.project, ".");
+      const answers = [];
+      for (const [index, [name, value]] of pairs.entries()) {
+        // Every var but the last waits for the next deploy, so a live app redeploys once.
+        const deploy = index < pairs.length - 1 || values["no-deploy"] === true ? false : undefined;
+        answers.push(await scaffold.env.set({ project_id, name, value, secret: values.plain === true ? false : undefined, deploy }));
+        say(`Set ${name}`);
+      }
+      return [answers, true];
+    },
+    async projects() {
+      const projects = [];
+      for (const { workspace } of await scaffold.workspace.list()) {
+        for await (const project of scaffold.project.list({ workspace_id: workspace.id })) {
+          projects.push(project);
+          say(`${project.id}  ${project.name}  https://${project.hostname}`);
+        }
+      }
+      return [projects, true];
+    },
+  };
+
+  const chosen = command !== undefined && Object.hasOwn(commands, command) ? commands[command] : undefined;
+  if (values.help === true || !chosen) {
+    out(USAGE);
+    return values.help === true ? 0 : 2;
+  }
+  try {
+    const [answer, done] = await chosen();
+    if (json) out(JSON.stringify(answer, null, 2));
+    return done ? 0 : 1;
+  } catch (error) {
+    if (error instanceof ScaffoldError) {
+      const { type, message, param, requestId: request_id, doc } = error;
+      out(json ? JSON.stringify({ error: { type, message, param, request_id, doc } }, null, 2) : `${type}: ${message}${request_id ? ` (${request_id})` : ""}`);
+      return 1;
+    }
+    out(error instanceof Error ? error.message : String(error));
+    return error instanceof TypeError ? 2 : 1;
+  }
+}

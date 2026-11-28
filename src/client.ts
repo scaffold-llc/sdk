@@ -1,5 +1,6 @@
 import { COMMANDS, type ErrorCode, type Methods } from "./generated/methods.js";
 import type { operations } from "./generated/openapi.js";
+import { zipFolder } from "./folder.js";
 
 /** The API version this SDK was built for. */
 export const API_VERSION = "2026-10-01";
@@ -93,8 +94,8 @@ type CallOptions = WriteOptions & AppServerOptions;
 
 export interface Scaffold extends Methods {
   source: Methods["source"] & {
-    /** Upload a folder's files, read from disk and sent with `source.upload_files`, leaving out `node_modules`, a `target` folder beside a `Cargo.toml` and folders whose name starts with a dot, like `.git`. Every file must be UTF-8 text and not a link, at most 10,000 files and 67 MB as JSON; for images, other binary files or bigger folders, zip the folder and pass it as `archive`. Needs Node. */
-    upload(input: operations["source.upload_files"]["parameters"]["path"] & { dir: string }, options?: WriteOptions): ReturnType<Methods["source"]["upload_files"]>;
+    /** Upload a folder as one zip, sent with `source.upload`. Leaves out `node_modules`, a `target` folder beside a `Cargo.toml`, folders whose name starts with a dot, like `.git`, and `.env`, `.env.local` and `.env.*.local` files, whose values belong in `env.set`. A link is refused. Needs Node. */
+    upload(input: operations["source.upload"]["parameters"]["path"] & { dir: string }, options?: WriteOptions): ReturnType<Methods["source"]["upload"]>;
   };
 }
 
@@ -125,8 +126,8 @@ export class Scaffold {
       Object.assign(this, { [resource]: Object.fromEntries(methods) });
     }
     const source = this.source as unknown as Record<string, (input: Input, options?: CallOptions) => Promise<unknown>>;
-    const { upload, upload_files } = source;
-    source.upload = async (input, options) => (input.dir === undefined ? upload!(input, options) : upload_files!({ project_id: input.project_id, files: await readFolder(String(input.dir)) }, options));
+    const { upload } = source;
+    source.upload = async (input, options) => upload!(input.dir === undefined ? input : { project_id: input.project_id, archive: (await zipFolder(String(input.dir))).archive }, options);
   }
 
   async #call(route: Route, input: Input, options: CallOptions): Promise<unknown> {
@@ -187,54 +188,6 @@ function unanswered(caught: unknown, call: string, timeout: number): ScaffoldErr
   const error = new ScaffoldError(0, "network", `${call} could not reach Scaffold: ${reason}`, undefined, undefined, undefined, undefined);
   error.cause = caught;
   return error;
-}
-
-const MAX_FILES = 10_000;
-// The server's MCP_BODY_BYTES, the most one request body may hold, here the files as JSON.
-const MAX_BODY_BYTES = 70_953_644;
-// A variable, so bundlers for runtimes without node:fs leave the import alone.
-const NODE_FS = "node:fs/promises";
-
-interface NodeFs {
-  readdir(path: string, options: { withFileTypes: true }): Promise<{ name: string; isDirectory(): boolean; isFile(): boolean }[]>;
-  readFile(path: string): Promise<Uint8Array>;
-}
-
-/** The text of each file under `dir` by its path from there, as `source.upload_files` takes them, within its limits. */
-async function readFolder(dir: string): Promise<Record<string, string>> {
-  const { readdir, readFile } = (await import(NODE_FS)) as NodeFs;
-  // ignoreBOM keeps a leading byte order mark in the text, so the file arrives as it is on disk.
-  const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-  const encoder = new TextEncoder();
-  const files: Record<string, string> = Object.create(null);
-  let count = 0;
-  let body = 0;
-  const walk = async (folder: string): Promise<void> => {
-    const entries = await readdir(`${dir}/${folder}`, { withFileTypes: true });
-    // Cargo builds into target beside Cargo.toml; a target folder elsewhere may be the app's own.
-    const cargo = entries.some((entry) => entry.isFile() && entry.name === "Cargo.toml");
-    for (const entry of entries) {
-      const path = folder + entry.name;
-      if (!entry.isFile() && (entry.name === "node_modules" || entry.name.startsWith(".") || (cargo && entry.name === "target"))) continue;
-      if (entry.isDirectory()) {
-        await walk(`${path}/`);
-        continue;
-      }
-      if (!entry.isFile()) throw new TypeError(`${path} is a link or another kind of special file, which source.upload({ dir }) does not follow: copy the file in, or zip the folder and pass it as archive`);
-      const bytes = await readFile(`${dir}/${path}`);
-      let text: string;
-      try {
-        text = utf8.decode(bytes);
-      } catch {
-        throw new TypeError(`${path} is not UTF-8 text, which source.upload({ dir }) sends: zip the folder and pass it as archive`);
-      }
-      body += encoder.encode(JSON.stringify(path) + JSON.stringify(text)).byteLength + 2;
-      if (++count > MAX_FILES || body > MAX_BODY_BYTES) throw new TypeError(`${dir} holds over ${MAX_FILES} files or 67 MB as JSON, more than one source.upload_files request takes: leave out dependencies and build output, or zip the folder and pass it as archive`);
-      files[path] = text;
-    }
-  };
-  await walk("");
-  return files;
 }
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
