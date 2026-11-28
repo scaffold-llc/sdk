@@ -816,7 +816,7 @@ export interface Methods {
     deny(input: operations["run.deny"]["parameters"]["path"] & NonNullable<operations["run.deny"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["run.deny"]["responses"][202]["content"]["application/json"]>;
     /** Resume a run stopped by a person, a limit or its credits. `POST /v1/runs/{run_id}/resume` */
     resume(input: operations["run.resume"]["parameters"]["path"] & NonNullable<operations["run.resume"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["run.resume"]["responses"][202]["content"]["application/json"]>;
-    /** Ask a done or denied run more; its agent goes on in the same run. `POST /v1/runs/{run_id}/follow-up` */
+    /** Ask a run that ended on its own or by a denial more; its agent goes on in the same run. `POST /v1/runs/{run_id}/follow-up` */
     follow_up(input: operations["run.follow_up"]["parameters"]["path"] & NonNullable<operations["run.follow_up"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["run.follow_up"]["responses"][202]["content"]["application/json"]>;
     /** Take back every edit of an ended run as one change. Refused while run.get lists later edits, unless keep_changed. `POST /v1/runs/{run_id}/undo` */
     undo(input: operations["run.undo"]["parameters"]["path"] & NonNullable<operations["run.undo"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["run.undo"]["responses"][200]["content"]["application/json"]>;

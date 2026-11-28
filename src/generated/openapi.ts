@@ -4563,7 +4563,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Ask a done or denied run more; its agent goes on in the same run. */
+        /** @description Ask a run that ended on its own or by a denial more; its agent goes on in the same run. */
         post: operations["run.follow_up"];
         delete?: never;
         options?: never;
@@ -28326,6 +28326,8 @@ export interface operations {
                 context?: components["schemas"]["AnyId"];
                 /** @description 1 to 100, 20 when omitted. */
                 limit?: number;
+                /** @description Only the runs for this project. */
+                project_id?: components["schemas"]["ProjectId"];
                 starting_after?: components["schemas"]["RunId"];
                 workspace_id: components["schemas"]["WorkspaceId"];
             };
