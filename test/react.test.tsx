@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ScaffoldProvider, useAuth, type AppSession, type Auth } from "../src/react/index.js";
+import { ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, UserButton, type AppSession, type Auth } from "../src/react/index.js";
 
 const PROJECT = "prj_01jbz6b3d5f7h9k1m3n5q7s9t1";
 const KEY = `scaffold.auth.${PROJECT}`;
@@ -46,6 +47,10 @@ const open = () =>
       <Who />
     </ScaffoldProvider>,
   );
+
+const page = (children: ReactNode) => render(<ScaffoldProvider projectId={PROJECT}>{children}</ScaffoldProvider>);
+const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
   sent = [];
@@ -168,4 +173,110 @@ test("signing out ends the session at Scaffold with the user's token, and here",
   expect(sent).toEqual([{ method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: undefined }]);
   await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
   await screen.findByText("signed out");
+});
+
+test("signing up asks for the emailed code, which signs the user in", async () => {
+  page(
+    <>
+      <SignedOut>
+        <SignUp />
+      </SignedOut>
+      <SignedIn>
+        <p>welcome</p>
+      </SignedIn>
+    </>,
+  );
+  await screen.findByRole("heading", { name: "Create your account" });
+  fill("Name", "Ada");
+  fill("Email", "ada@pinecrest.example");
+  fill("Password", "correct horse battery");
+  answers.push(json(session("unused").user));
+  press("Sign up");
+  await screen.findByRole("heading", { name: "Check your email" });
+  fill("Code", "123456");
+  answers.push(json(session("confirmed")));
+  press("Continue");
+  await screen.findByText("welcome");
+  expect(sent).toEqual([
+    { method: "POST", url: `${AUTH}/sign-up`, authorization: null, body: { email: "ada@pinecrest.example", password: "correct horse battery", name: "Ada" } },
+    { method: "POST", url: `${AUTH}/verify`, authorization: null, body: { purpose: "confirmation", email: "ada@pinecrest.example", code: "123456" } },
+  ]);
+  expect(screen.queryByRole("heading")).toBeNull();
+});
+
+test("a refused sign-in says why in Scaffold's words", async () => {
+  page(<SignIn />);
+  await screen.findByRole("heading", { name: "Sign in" });
+  fill("Email", "ada@pinecrest.example");
+  fill("Password", "wrong horse battery");
+  answers.push(json({ error: { type: "forbidden", message: "forbidden: the email or password is wrong" } }, 403));
+  press("Sign in");
+  expect((await screen.findByRole("alert")).textContent).toBe("The email or password is wrong.");
+});
+
+test("an emailed code signs in without a password, and its link opens the page the app names", async () => {
+  const onSignIn = vi.fn();
+  page(<SignIn redirectTo="https://pinecrest.example/welcome" onSignIn={onSignIn} />);
+  await screen.findByRole("heading", { name: "Sign in" });
+  press("Email me a code instead");
+  fill("Email", "ada@pinecrest.example");
+  press("Email me a code");
+  await screen.findByRole("heading", { name: "Check your email" });
+  fill("Code", "654321");
+  answers.push(json(session("by-code")));
+  press("Continue");
+  await waitFor(() => expect(onSignIn).toHaveBeenCalledWith(expect.objectContaining({ access_token: "by-code" })));
+  expect(sent).toEqual([
+    { method: "POST", url: `${AUTH}/email`, authorization: null, body: { email: "ada@pinecrest.example", purpose: "magic_link", redirect_to: "https://pinecrest.example/welcome" } },
+    { method: "POST", url: `${AUTH}/verify`, authorization: null, body: { purpose: "magic_link", email: "ada@pinecrest.example", code: "654321" } },
+  ]);
+});
+
+test("a forgotten password is reset with the emailed code", async () => {
+  page(<SignIn />);
+  await screen.findByRole("heading", { name: "Sign in" });
+  press("Forgot password?");
+  fill("Email", "ada@pinecrest.example");
+  press("Email me a reset code");
+  await screen.findByRole("heading", { name: "Set a new password" });
+  expect(screen.getByLabelText("Code")).toHaveProperty("value", "");
+  fill("Code", "246810");
+  fill("New password", "another horse battery");
+  answers.push(json(session("reset")));
+  press("Set password and sign in");
+  await waitFor(() => expect(screen.queryByRole("heading")).toBeNull());
+  expect(sent).toEqual([
+    { method: "POST", url: `${AUTH}/email`, authorization: null, body: { email: "ada@pinecrest.example", purpose: "recovery" } },
+    { method: "POST", url: `${AUTH}/password-reset`, authorization: null, body: { email: "ada@pinecrest.example", code: "246810", password: "another horse battery" } },
+  ]);
+});
+
+test("a password reset link asks only for the new password", async () => {
+  window.history.replaceState(null, "", "/sign-in?token=one-time&type=recovery");
+  page(<SignIn />);
+  await screen.findByRole("heading", { name: "Set a new password" });
+  expect(screen.queryByLabelText("Code")).toBeNull();
+  fill("New password", "another horse battery");
+  answers.push(json(session("reset")));
+  press("Set password and sign in");
+  await waitFor(() => expect(screen.queryByRole("heading")).toBeNull());
+  expect(sent).toEqual([{ method: "POST", url: `${AUTH}/password-reset`, authorization: null, body: { token: "one-time", password: "another horse battery" } }]);
+});
+
+test("the user button shows who is signed in and signs them out", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  page(
+    <>
+      <UserButton />
+      <SignedOut>
+        <p>signed out</p>
+      </SignedOut>
+    </>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Account: Ada" }));
+  screen.getByText("ada@pinecrest.example");
+  press("Sign out");
+  await screen.findByText("signed out");
+  expect(sent).toEqual([{ method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: undefined }]);
+  expect(screen.queryByRole("button")).toBeNull();
 });

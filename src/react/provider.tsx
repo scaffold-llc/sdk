@@ -1,32 +1,53 @@
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type { AppSession, AppUser } from "../generated/types.js";
 import { AppAuth, type AppAuthOptions, type AuthSnapshot } from "./auth.js";
+import { STYLES_CSS } from "./styles.js";
 import { THEME_CSS } from "./theme.js";
 
-const AuthContext = createContext<AppAuth | null>(null);
+/** `system` follows the device. Left out, components follow the page's own `color-scheme`, which is light unless the page sets one. */
+export type Theme = "light" | "dark" | "system";
+
+interface Kit {
+  auth: AppAuth;
+  theme: Theme | undefined;
+}
+
+const KitContext = createContext<Kit | null>(null);
 
 export interface ScaffoldProviderProps extends AppAuthOptions {
+  theme?: Theme;
   children?: ReactNode;
 }
 
-/** Put it once around your app: it holds the signed-in user's session for every hook below it and defines the theme tokens. */
-export function ScaffoldProvider({ projectId, baseUrl, storage, children }: ScaffoldProviderProps) {
+/** Put it once around your app: it holds the signed-in user's session for every hook and component below it, and their styles. */
+export function ScaffoldProvider({ projectId, baseUrl, storage, theme, children }: ScaffoldProviderProps) {
   const auth = useMemo(() => new AppAuth({ projectId, baseUrl, storage }), [projectId, baseUrl, storage]);
   useEffect(() => auth.start(), [auth]);
+  const kit = useMemo(() => ({ auth, theme }), [auth, theme]);
   return (
-    <AuthContext.Provider value={auth}>
+    <KitContext.Provider value={kit}>
       {/* React 19 moves it to the head and keeps one copy; React 18 leaves it here, which works the same. */}
       <style href="scaffold-ui" precedence="low">
-        {THEME_CSS}
+        {THEME_CSS + STYLES_CSS}
       </style>
       {children}
-    </AuthContext.Provider>
+    </KitContext.Provider>
   );
 }
 
+function useKit(user: string): Kit {
+  const kit = useContext(KitContext);
+  if (!kit) throw new Error(`${user} needs a <ScaffoldProvider> above it`);
+  return kit;
+}
+
+/** What every component's outermost element carries: the kit's class, then the component's and the app's, and the theme. */
+export function useRoot(component: string, ...classes: (string | undefined)[]) {
+  return { className: ["scaffold-ui", ...classes].filter(Boolean).join(" "), "data-scaffold-theme": useKit(component).theme };
+}
+
 function useAppAuth(hook: string): [AppAuth, AuthSnapshot] {
-  const auth = useContext(AuthContext);
-  if (!auth) throw new Error(`${hook} needs a <ScaffoldProvider> above it`);
+  const { auth } = useKit(hook);
   return [auth, useSyncExternalStore(auth.subscribe, auth.getSnapshot, auth.getSnapshot)];
 }
 
@@ -59,4 +80,15 @@ export type SessionState = ({ isLoaded: boolean; isSignedIn: false; session: nul
 export function useSession(): SessionState {
   const [auth, { isLoaded, session }] = useAppAuth("useSession");
   return session ? { isLoaded: true, isSignedIn: true, session, getToken: auth.getToken } : { isLoaded, isSignedIn: false, session: null, getToken: auth.getToken };
+}
+
+/** Renders its children only for a signed-in user. */
+export function SignedIn({ children }: { children?: ReactNode }) {
+  return useUser().isSignedIn ? children : null;
+}
+
+/** Renders its children only once the browser knows nobody is signed in. */
+export function SignedOut({ children }: { children?: ReactNode }) {
+  const { isLoaded, isSignedIn } = useUser();
+  return isLoaded && !isSignedIn ? children : null;
 }

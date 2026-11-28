@@ -1,0 +1,156 @@
+/** The components' styles. Every rule is one class deep, so a class of the app's own on a component wins when its rule comes later. */
+export const STYLES_CSS = `
+.scaffold-ui {
+  box-sizing: border-box;
+  color: var(--scaffold-ink);
+  font-family: var(--scaffold-font);
+  font-size: var(--scaffold-text-md);
+  line-height: 1.45;
+  text-align: start;
+}
+.scaffold-ui *, .scaffold-ui *::before, .scaffold-ui *::after { box-sizing: border-box; }
+.scaffold-ui[data-scaffold-theme="light"] { color-scheme: light; }
+.scaffold-ui[data-scaffold-theme="dark"] { color-scheme: dark; }
+.scaffold-ui[data-scaffold-theme="system"] { color-scheme: light dark; }
+.scaffold-ui :focus-visible { outline: 2px solid var(--scaffold-focus-ring); outline-offset: 2px; }
+
+.scaffold-card {
+  display: grid;
+  gap: var(--scaffold-space-4);
+  width: 100%;
+  max-width: 380px;
+  padding: var(--scaffold-space-6);
+  border: 1px solid var(--scaffold-line);
+  border-radius: var(--scaffold-radius-lg);
+  background: var(--scaffold-surface-card);
+  box-shadow: var(--scaffold-shadow-card);
+}
+.scaffold-title { margin: 0; font-size: var(--scaffold-text-xl); font-weight: var(--scaffold-weight-semibold); line-height: 1.25; }
+.scaffold-text { margin: 0; color: var(--scaffold-ink-muted); font-size: var(--scaffold-text-sm); overflow-wrap: anywhere; }
+.scaffold-text strong { color: var(--scaffold-ink); font-weight: var(--scaffold-weight-medium); }
+.scaffold-form { display: grid; gap: var(--scaffold-space-4); margin: 0; }
+.scaffold-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--scaffold-space-2) var(--scaffold-space-4); }
+
+.scaffold-field { display: grid; gap: 6px; }
+.scaffold-label { font-size: var(--scaffold-text-sm); font-weight: var(--scaffold-weight-medium); }
+.scaffold-hint { color: var(--scaffold-ink-muted); font-size: var(--scaffold-text-xs); }
+.scaffold-input {
+  width: 100%;
+  height: var(--scaffold-field-height);
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--scaffold-line-field);
+  border-radius: var(--scaffold-radius-md);
+  background: var(--scaffold-surface-card);
+  color: var(--scaffold-ink);
+  font: inherit;
+  font-size: var(--scaffold-text-lg);
+}
+.scaffold-input::placeholder { color: var(--scaffold-ink-muted); }
+.scaffold-input:focus-visible { outline-offset: -1px; }
+.scaffold-input[data-code] { font-family: var(--scaffold-font-mono); letter-spacing: 0.3em; }
+
+.scaffold-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--scaffold-space-2);
+  height: var(--scaffold-field-height);
+  margin: 0;
+  padding: 0 var(--scaffold-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--scaffold-radius-md);
+  font: inherit;
+  font-weight: var(--scaffold-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.scaffold-button:disabled { cursor: not-allowed; opacity: 0.5; }
+.scaffold-button[data-variant="primary"] { background: var(--scaffold-accent); color: var(--scaffold-on-accent); }
+.scaffold-button[data-variant="secondary"] { border-color: var(--scaffold-line-strong); background: var(--scaffold-surface-control); color: var(--scaffold-ink); }
+.scaffold-button[data-block] { width: 100%; }
+@media (hover: hover) {
+  .scaffold-button[data-variant="primary"]:hover:not(:disabled) { background: color-mix(in srgb, var(--scaffold-accent) 88%, black); }
+  .scaffold-button[data-variant="secondary"]:hover:not(:disabled) { background: var(--scaffold-surface-control-hover); }
+  .scaffold-link:hover:not(:disabled) { text-decoration: underline; }
+  .scaffold-menu-item:hover { background: var(--scaffold-surface-hover); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scaffold-button, .scaffold-menu-item { transition: background-color var(--scaffold-duration) var(--scaffold-ease); }
+}
+
+.scaffold-link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--scaffold-accent-ink);
+  font: inherit;
+  font-size: var(--scaffold-text-sm);
+  font-weight: var(--scaffold-weight-medium);
+  text-decoration: none;
+  cursor: pointer;
+}
+.scaffold-link:disabled { cursor: not-allowed; opacity: 0.5; }
+
+.scaffold-notice { margin: 0; padding: var(--scaffold-space-2) var(--scaffold-space-3); border-radius: var(--scaffold-radius-md); font-size: var(--scaffold-text-sm); overflow-wrap: anywhere; }
+.scaffold-notice[data-tone="danger"] { background: var(--scaffold-danger-soft); color: var(--scaffold-danger-ink); }
+.scaffold-notice[data-tone="success"] { background: var(--scaffold-success-soft); color: var(--scaffold-success-ink); }
+
+.scaffold-user { position: relative; display: inline-block; align-self: center; }
+.scaffold-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--scaffold-radius-pill);
+  background: var(--scaffold-avatar);
+  color: var(--scaffold-avatar-ink);
+  font: inherit;
+  font-size: var(--scaffold-text-sm);
+  font-weight: var(--scaffold-weight-semibold);
+  line-height: 1;
+  cursor: pointer;
+}
+.scaffold-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  z-index: 10;
+  display: grid;
+  gap: 1px;
+  min-width: 220px;
+  max-width: min(320px, 90vw);
+  padding: 4px;
+  border-radius: var(--scaffold-radius-lg);
+  background: var(--scaffold-surface-raised);
+  box-shadow: var(--scaffold-shadow-pop);
+}
+.scaffold-menu[data-align="end"] { inset-inline-end: 0; }
+.scaffold-menu[data-align="start"] { inset-inline-start: 0; }
+.scaffold-menu-who { display: grid; margin-bottom: 3px; padding: 6px 8px 8px; border-bottom: 1px solid var(--scaffold-line); }
+.scaffold-menu-name { overflow: hidden; font-size: var(--scaffold-text-sm); font-weight: var(--scaffold-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.scaffold-menu-email { overflow: hidden; color: var(--scaffold-ink-muted); font-size: var(--scaffold-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.scaffold-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--scaffold-radius-md);
+  background: transparent;
+  color: var(--scaffold-ink);
+  font: inherit;
+  font-size: var(--scaffold-text-sm);
+  text-align: start;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.scaffold-menu-item:focus-visible { outline-offset: -2px; }
+`;

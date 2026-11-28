@@ -6,6 +6,7 @@ export const THEME_CSS = `
 :where(:root) {
   --scaffold-surface-page: light-dark(#f6f5f1, #0b0c0e);
   --scaffold-surface-card: light-dark(#ffffff, #16171b);
+  --scaffold-surface-raised: light-dark(#ffffff, #22242a);
   --scaffold-surface-sunken: light-dark(#efede7, #070809);
   --scaffold-surface-hover: light-dark(#f1efe9, #1c1d22);
   --scaffold-surface-control: light-dark(#ffffff, rgb(255 255 255 / 0.04));
@@ -24,6 +25,8 @@ export const THEME_CSS = `
   --scaffold-accent-soft: light-dark(#e8edfd, rgb(69 104 232 / 0.18));
   --scaffold-on-accent: #ffffff;
   --scaffold-focus-ring: light-dark(#4568e8, #5b7cfa);
+  --scaffold-avatar: light-dark(#d9d6cc, #262931);
+  --scaffold-avatar-ink: light-dark(#44403c, #e4e7ee);
 
   --scaffold-success: #32998a;
   --scaffold-success-ink: light-dark(#227366, #6fcbbb);
