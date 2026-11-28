@@ -767,6 +767,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/gift-code-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Admin only: list the gift code batches, newest first, with how many codes each made and how many were redeemed or canceled, never the codes. */
+        get: operations["gift_code.batch_list"];
+        put?: never;
+        /** @description Admin only: make up to 500 gift codes, each giving a workspace 1 to 24 months of the Paid plan, redeemable until a date, under a campaign label. The codes are in this answer only. In the console it takes the answer to a check admin.passkey_check_start opened for this batch. */
+        post: operations["gift_code.batch_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/gift-code-batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Admin only: show a gift code batch and the workspaces that redeemed its codes, never the codes. */
+        get: operations["gift_code.batch_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/gift-code-batches/{batch_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Admin only: cancel every code of a batch not redeemed yet. Redeemed ones keep the months they gave. */
+        post: operations["gift_code.batch_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{person_id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Admin only: delete a person's account as their own account.delete does, typing their email to confirm, for a reason: asked, as they asked us to, or terms_ended, as Scaffold ended its Terms with them. It signs them out everywhere, emails them and erases the account after 30 days, or one calendar month if sooner. Until then admin.account_delete_stop stops it, and for asked so does their own account.restore. In the console it takes the answer to a check admin.passkey_check_start opened for this call. Refused for an admin, your own account and one already deleting. */
+        post: operations["admin.account_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{person_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Admin only: stop a deletion an admin started, before the account is erased, as the person's own account.restore does. Their old sessions, tokens and app approvals stay ended. */
+        post: operations["admin.account_delete_stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/account/terms-accept": {
         parameters: {
             query?: never;
@@ -1375,7 +1461,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Platform only: take a project's app offline for a reason code. Its users cannot sign in or refresh, its env and settings take no changes, and it cannot connect Stripe. */
+        /** @description Admin only: take a project's app offline for a reason code. Its users cannot sign in or refresh, its env and settings take no changes, and it cannot connect Stripe. */
         post: operations["project.suspend"];
         delete?: never;
         options?: never;
@@ -1392,7 +1478,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Platform only: bring a suspended project back as it was, its app's sessions included. */
+        /** @description Admin only: bring a suspended project back as it was, its app's sessions included. */
         post: operations["project.unsuspend"];
         delete?: never;
         options?: never;
@@ -2221,8 +2307,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Platform only: add credits from an allowance or a paid top-up. */
+        /** @description Admin only: add credits to a workspace for a reason, with a note its ledger shows instead if you write one. Credits somebody paid for go through a top-up, never through credit.grant, because a take-back cannot tell a paid grant from a free one. In the console it takes the answer to a check admin.passkey_check_start opened for this grant. */
         post: operations["credit.grant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{workspace_id}/credits/take-backs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Admin only: take back up to millicredits of what credit.grant gave a workspace, only what is still unspent, and answer how much it took, which may be less or none. It never takes the plan allowance, held credits or paid top-ups. In the console it takes the answer to a check admin.passkey_check_start opened for this take-back. */
+        post: operations["credit.take_back"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2442,7 +2545,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Platform only: record what Stripe holds about a top-up's payment that no webhook delivered. */
+        /** @description Admin only: record what Stripe holds about a top-up's payment that no webhook delivered. */
         post: operations["credit.top_up_reconcile"];
         delete?: never;
         options?: never;
@@ -2663,7 +2766,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Platform only: give a workspace the Paid plan without a subscription, until ends_at or until taken back, with the monthly price's credits each month. Given again while it lasts, it keeps running with the new end and reason. Stripe never removes it. */
+        /** @description Admin only: give a workspace the Paid plan without a subscription, until ends_at or until taken back, with the monthly price's credits each month. Given again while it lasts, it keeps running with the new end and reason. Stripe never removes it. In the console it takes the answer to a check admin.passkey_check_start opened for this gift. */
         post: operations["billing.plan_give"];
         delete?: never;
         options?: never;
@@ -2680,8 +2783,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Platform only: end the Paid plan Scaffold gave a workspace now. Without a subscription that pays, it moves to Free as when a subscription ends. Changes nothing when no given plan lasts. */
+        /** @description Admin only: end the Paid plan Scaffold gave a workspace now. Without a subscription that pays, it moves to Free as when a subscription ends. Changes nothing when no given plan lasts. In the console it takes the answer to a check admin.passkey_check_start opened for this take-back. */
         post: operations["billing.plan_take_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{workspace_id}/billing/gift-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Redeem a gift code for the workspace you own: it gives the Paid plan for the code's months, after any given time the workspace has left. A code works once. While a subscription pays for the plan, or a plan Scaffold gave with monthly credits runs, a code waits until it has ended. Console only. */
+        post: operations["gift_code.redeem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4905,7 +5025,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Platform only: list the abuse reports and appeals a person has yet to decide, with what their senders wrote, child sexual abuse reports first. */
+        /** @description Admin only: list the abuse reports and appeals an admin has yet to decide, with what their senders wrote, child sexual abuse reports first. */
         get: operations["moderation.queue_get"];
         put?: never;
         post?: never;
@@ -4924,7 +5044,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Platform only: decide an open abuse report by dismissing it, warning the project's owners or suspending the project, saving the evidence first, and send the statement of reasons to the owners and the outcome to the reporter. */
+        /** @description Admin only: decide an open abuse report by dismissing it, warning the project's owners or suspending the project, saving the evidence first, and send the statement of reasons to the owners and the outcome to the reporter. */
         post: operations["abuse.report_decide"];
         delete?: never;
         options?: never;
@@ -4939,7 +5059,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Show a statement of reasons by its sor_ reference, with its latest appeal: to a member of the workspace it is about, or to the reporter with the report's reference. */
+        /** @description Show a statement of reasons by its sor_ reference, with its latest appeal: to a member of the workspace it is about, to the reporter with the report's reference, or to an admin. */
         get: operations["moderation.decision_get"];
         put?: never;
         post?: never;
@@ -4975,7 +5095,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Platform only: answer an appeal as the person who reviewed it. Reversing lifts the suspension the decision made, or opens a turned down report again. */
+        /** @description Admin only: answer an appeal as the admin who reviewed it. Reversing lifts the suspension the decision made, or opens a turned down report again. */
         post: operations["appeal.decide"];
         delete?: never;
         options?: never;
@@ -5216,7 +5336,7 @@ export interface paths {
         /** @description List incidents and maintenance open in the last 90 days, newest first, with updates. Needs no sign-in. */
         get: operations["status.incident_list"];
         put?: never;
-        /** @description Open an incident on the status page and send it to subscribers. */
+        /** @description Admin only: open an incident on the status page and send it to subscribers. */
         post: operations["status.incident_post"];
         delete?: never;
         options?: never;
@@ -5250,7 +5370,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Post an update to an incident or maintenance window, sent to subscribers, or change what it says. */
+        /** @description Admin only: post an update to an incident or maintenance window, sent to subscribers, or change what it says. */
         post: operations["status.incident_update"];
         delete?: never;
         options?: never;
@@ -5267,7 +5387,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Plan a maintenance window on the status page and send it to subscribers. */
+        /** @description Admin only: plan a maintenance window on the status page and send it to subscribers. */
         post: operations["status.maintenance_schedule"];
         delete?: never;
         options?: never;
@@ -6002,6 +6122,13 @@ export interface components {
             name: string;
             person_id: components["schemas"]["PersonId"];
         };
+        /** @description The body half of `admin.account_delete`'s input. */
+        AdminAccountDeleteBody: {
+            email: string;
+            /** @default null */
+            passkey?: components["schemas"]["PasskeyAnswer"] | null;
+            reason: components["schemas"]["AdminDeletionReason"];
+        };
         /** @description A look or an action an admin took through an admin command. */
         AdminActivity: {
             admin_id: components["schemas"]["PersonId"];
@@ -6039,6 +6166,18 @@ export interface components {
             name: string;
             project_id: components["schemas"]["ProjectId"];
             slug: string;
+        };
+        /** @description Why an admin deletes an account. A code only. */
+        AdminDeletionReason: "asked" | "terms_ended";
+        /** @description A deletion an admin started, which waits as long as the person's own would. */
+        AdminDeletionStarted: {
+            /**
+             * @description The account is erased then, unless `admin.account_delete_stop` stops it before, or for
+             *     `asked` the person's own `account.restore`.
+             */
+            erase_after: string;
+            person_id: components["schemas"]["PersonId"];
+            reason: components["schemas"]["AdminDeletionReason"];
         };
         AdminDeploy: {
             created_at: string;
@@ -6122,11 +6261,6 @@ export interface components {
              *     aside.
              */
             workspaces: components["schemas"]["AdminMembership"][];
-        };
-        /** @description The body half of `admin.remove`'s input. */
-        AdminRemoveBody: {
-            /** @default null */
-            passkey?: components["schemas"]["PasskeyAnswer"] | null;
         };
         AdminRemoved: {
             admin_removed_at: string;
@@ -7516,7 +7650,7 @@ export interface components {
             /** @description On a top-up charged to the saved card, the card. */
             card?: components["schemas"]["Card"] | null;
             id: components["schemas"]["EntryId"];
-            /** @description grant, top_up, reserve, settle, release, claw_back or expire. */
+            /** @description grant, top_up, reserve, settle, release, claw_back, take_back or expire. */
             kind: string;
             /** Format: int64 */
             millicredits: number;
@@ -7542,6 +7676,15 @@ export interface components {
             amount: number;
             /** Format: int64 */
             millicredits: number;
+        };
+        /** @description What credit.take_back took, and the credits it left. */
+        CreditTakenBack: {
+            credits: components["schemas"]["CreditBalance"];
+            /**
+             * Format: int64
+             * @description Millicredits taken: what was asked, or what was left unspent of the granted credits.
+             */
+            taken_back: number;
         };
         /** @description One fire of a cron job, which is sent at most once. */
         CronFire: {
@@ -8341,7 +8484,89 @@ export interface components {
         Gift: {
             /** @default null */
             ends_at?: string | null;
+            /** @default null */
+            passkey?: components["schemas"]["PasskeyAnswer"] | null;
             reason: components["schemas"]["GiveReason"];
+        };
+        /**
+         * @description A gift code as people type it, any case, with or without its dashes. Its Debug prints none
+         *     of it.
+         */
+        GiftCode: string;
+        /** @description A batch of gift codes, which never shows a code or anything a code can be rebuilt from. */
+        GiftCodeBatch: {
+            batch_id: components["schemas"]["GiftCodeBatchId"];
+            /**
+             * Format: uint32
+             * @description The codes canceling the batch ended unredeemed; 0 while it is not canceled.
+             */
+            canceled: number;
+            canceled_at?: string | null;
+            canceled_by?: components["schemas"]["PersonId"] | null;
+            /**
+             * Format: uint32
+             * @description How many codes it made.
+             */
+            codes: number;
+            created_at: string;
+            /** @description The admin who made it. */
+            created_by: components["schemas"]["PersonId"];
+            /** @description None once their account is erased. */
+            created_by_name?: string | null;
+            label: string;
+            /**
+             * Format: uint32
+             * @description The months of the Paid plan each code gives.
+             */
+            months: number;
+            redeemable_until: string;
+            /** Format: uint32 */
+            redeemed: number;
+        };
+        GiftCodeBatchCreateInput: {
+            /**
+             * Format: uint32
+             * @description How many codes to make, 1 to 500.
+             */
+            count: number;
+            /** @description A short name for the campaign, up to 60 characters, which only admins see. */
+            label: string;
+            /**
+             * Format: uint32
+             * @description The months of the Paid plan each code gives, 1 to 24.
+             */
+            months: number;
+            /** @description From the console, the answer to the check `admin.passkey_check_start` opened for this batch. The host asks none. @default null */
+            passkey?: components["schemas"]["PasskeyAnswer"] | null;
+            /**
+             * Format: date-time
+             * @description Until when the codes can be redeemed.
+             */
+            redeemable_until: string;
+        };
+        /** @description A new batch and its codes. */
+        GiftCodeBatchCreated: {
+            batch: components["schemas"]["GiftCodeBatch"];
+            /** @description The only time the codes are shown; Scaffold keeps just their hashes. */
+            codes: components["schemas"]["GiftCode"][];
+        };
+        /** @description A batch and the workspaces that redeemed its codes, first redeemed first. */
+        GiftCodeBatchDetail: {
+            batch: components["schemas"]["GiftCodeBatch"];
+            redemptions: components["schemas"]["GiftCodeRedemption"][];
+        };
+        GiftCodeBatchId: string;
+        /** @description The body half of `gift_code.redeem`'s input. */
+        GiftCodeRedeemBody: {
+            code: components["schemas"]["GiftCode"];
+        };
+        GiftCodeRedemption: {
+            redeemed_at: string;
+            /** @description The owner who redeemed the code. */
+            redeemed_by: components["schemas"]["PersonId"];
+            workspace_id: components["schemas"]["WorkspaceId"];
+            /** @description None once the workspace is erased. */
+            workspace_name?: string | null;
         };
         /** @description The body half of `github.branch_set`'s input. */
         GitHubBranch: {
@@ -8492,17 +8717,23 @@ export interface components {
             site: string;
             workspace_id: components["schemas"]["WorkspaceId"];
         };
-        /** @description The body half of `credit.grant`'s input. */
+        /** @description The body half of `credit.grant`'s and `credit.take_back`'s input. */
         Grant2: {
             /** Format: int64 */
             millicredits: number;
-            note: string;
+            /** @default null */
+            note?: string | null;
+            /** @default null */
+            passkey?: components["schemas"]["PasskeyAnswer"] | null;
+            reason: components["schemas"]["GrantReason"];
         };
         /** @description The body half of `oauth.grant_access_set`'s input. */
         GrantAccess: {
             access: components["schemas"]["Access"];
         };
         GrantId: string;
+        /** @description Why an admin grants credits or takes them back: a fixed word, since it is kept in an event. */
+        GrantReason: ("giveaway" | "other") | "compensation" | "support" | "testing";
         /** @enum {string} */
         GrantType: "authorization_code" | "refresh_token";
         HitPerson: {
@@ -9447,6 +9678,14 @@ export interface components {
             ceremony_id: components["schemas"]["CeremonyId"];
             /** @description The `PublicKeyCredential` the browser's `navigator.credentials.get` made. */
             credential: unknown;
+        };
+        /**
+         * @description The body half of an input whose path holds the rest, like `admin.remove`'s: the answer to
+         *     the passkey check the console opened for it.
+         */
+        PasskeyBody: {
+            /** @default null */
+            passkey?: components["schemas"]["PasskeyAnswer"] | null;
         };
         PasskeyId: string;
         /**
@@ -10812,9 +11051,10 @@ export interface components {
             /** @description Set when the person has a passkey: what to pass to `navigator.credentials.get`. */
             passkey?: components["schemas"]["PasskeyOptions"] | null;
         };
-        /** @description The answer to a retry of a command whose secret was shown once, and all the log keeps of its first run. It names the token, invite, grant or webhook endpoint that run created, so the caller can revoke it. A session is not named: without its secret, its id is of no use. */
+        /** @description The answer to a retry of a command whose secret was shown once, and all the log keeps of its first run. It names the token, invite, grant, webhook endpoint or gift code batch that run created, so the caller can revoke it. A session is not named: without its secret, its id is of no use. */
         SecretShown: {
             command: string;
+            gift_code_batch_id?: components["schemas"]["GiftCodeBatchId"] | null;
             grant_id?: components["schemas"]["GrantId"] | null;
             invite_id?: components["schemas"]["InviteId"] | null;
             token?: components["schemas"]["Token"] | null;
@@ -14551,10 +14791,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description The body half of `admin.remove`'s input. */
+        /**
+         * @description The body half of an input whose path holds the rest, like `admin.remove`'s: the answer to
+         *     the passkey check the console opened for it.
+         */
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminRemoveBody"];
+                "application/json": components["schemas"]["PasskeyBody"];
             };
         };
         responses: {
@@ -14974,6 +15217,331 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminActivity"][];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "gift_code.batch_list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCodeBatch"][];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "gift_code.batch_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftCodeBatchCreateInput"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCodeBatchCreated"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description A retry under the Idempotency-Key of a run that succeeded answers `secret_shown`, as its secret is shown only once. `details` names what that run created. Any other 409 answers `conflict`, without `details`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretShownBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "gift_code.batch_get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: components["schemas"]["GiftCodeBatchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCodeBatchDetail"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "gift_code.batch_cancel": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                batch_id: components["schemas"]["GiftCodeBatchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCodeBatch"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "admin.account_delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: components["schemas"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `admin.account_delete`'s input. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminAccountDeleteBody"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDeletionStarted"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "admin.account_delete_stop": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                person_id: components["schemas"]["PersonId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restored2"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
@@ -20505,7 +21073,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description The body half of `credit.grant`'s input. */
+        /** @description The body half of `credit.grant`'s and `credit.take_back`'s input. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Grant2"];
@@ -20521,6 +21089,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditBalance"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "credit.take_back": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                workspace_id: components["schemas"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `credit.grant`'s and `credit.take_back`'s input. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Grant2"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditTakenBack"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
@@ -21980,7 +22607,15 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /**
+         * @description The body half of an input whose path holds the rest, like `admin.remove`'s: the answer to
+         *     the passkey check the console opened for it.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyBody"];
+            };
+        };
         responses: {
             /** @description What the command answers. */
             200: {
@@ -22000,6 +22635,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "gift_code.redeem": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                workspace_id: components["schemas"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `gift_code.redeem`'s input. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftCodeRedeemBody"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Billing"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description A mistyped, used, expired or canceled code answers `forbidden`, all alike, and so does a caller who does not own the workspace. After five wrong codes in a row from one person, or for one workspace, codes answer `locked`, with `details.locked_until`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusedBody"];
+                };
+            };
+            /** @description `conflict` while a subscription pays for the plan, or while a plan Scaffold gave runs with no end or with monthly credits. The code stays unused. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
