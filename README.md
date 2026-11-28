@@ -154,6 +154,35 @@ const scaffold = new Scaffold({
 
 The full guide is at [scaffold.llc/docs/sdk](https://scaffold.llc/docs/sdk), and every method is in the [command map](https://scaffold.llc/docs/commands).
 
+## React
+
+`@scaffold-llc/sdk/react` signs your app's users in from the browser. It needs no server code, token or secret: it calls the routes Scaffold opens to an app's own users, which answer any origin. It works with React 18 or later and adds no other dependency.
+
+```tsx
+import { ScaffoldProvider, useAuth } from "@scaffold-llc/sdk/react";
+
+export function App() {
+  return (
+    <ScaffoldProvider projectId="prj_...">
+      <Account />
+    </ScaffoldProvider>
+  );
+}
+
+function Account() {
+  const { isLoaded, user, signIn, signOut } = useAuth();
+  if (!isLoaded) return null;
+  if (!user) return <button onClick={() => signIn({ email: "ada@example.com", password: "..." })}>Sign in</button>;
+  return <button onClick={signOut}>Sign out {user.email}</button>;
+}
+```
+
+- **The provider** goes once around your app with the project's id, which is no secret: `project.list` shows it, and your server has it as `SCAFFOLD_PROJECT_ID`. It keeps the session in `localStorage`, shares it between tabs and renews the access token a minute before it expires.
+- **Hooks.** `useUser()` answers `{ isLoaded, isSignedIn, user }` and `useSession()` the session with `getToken`. `useAuth()` adds `signUp`, `signIn`, `signOut`, `emailSend`, `verify`, `passwordReset` and `passwordChange`, which take the HTTP API's fields without `project_id` and throw a `ScaffoldError`. `isLoaded` is false on the server and until the browser has read its stored session, so render nothing that depends on who is signed in before it is true.
+- **Email links.** A sign-up emails a link and a 6-digit code. `verify({ purpose: "confirmation", email, code })` signs the user in, and so does the link when it opens a page under the provider, as a magic link does. A password reset link leaves its token as `recoveryToken` for `passwordReset`. Links open the site URL that `app_auth.settings_update` sets.
+- **Your server** gets the user from `Authorization: Bearer ${await getToken()}`. Check that token against `SCAFFOLD_AUTH_JWKS_URL`, with `SCAFFOLD_AUTH_URL` as its issuer and `SCAFFOLD_PROJECT_ID` as its audience.
+- **Theme tokens.** The provider defines CSS variables named `--scaffold-*` for colour, type, space and radius. Each colour holds its light and dark value and follows the page's `color-scheme`. Set any of them in your own CSS to restyle, like `:root { --scaffold-accent: #0f766e; }`.
+
 ## Contributing
 
 This repository mirrors `sdk/` of Scaffold's platform repository, where the API is built. `src/generated` comes from the platform's OpenAPI document and command catalog by `npm run generate`, which only runs there, and its CI fails when the committed output is stale. So a change to the API reaches this SDK in the same merge request that makes it.

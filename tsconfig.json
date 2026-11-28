@@ -7,6 +7,7 @@
     ],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
+    "jsx": "react-jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
@@ -19,6 +20,9 @@
     "paths": {
       "@scaffold-llc/sdk": [
         "./src/index.ts"
+      ],
+      "@scaffold-llc/sdk/react": [
+        "./src/react/index.ts"
       ]
     }
   },

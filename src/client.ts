@@ -192,7 +192,7 @@ export class Scaffold {
 }
 
 /** A call that got no answer as a ScaffoldError: `timeout` past `timeout` ms, `network` when the connection failed. Anything else is thrown as it is. */
-function unanswered(caught: unknown, call: string, timeout: number): ScaffoldError {
+export function unanswered(caught: unknown, call: string, timeout: number): ScaffoldError {
   if (caught instanceof DOMException && caught.name === "TimeoutError") return new ScaffoldError(0, "timeout", `${call} got no answer within ${timeout} ms`, undefined, undefined, undefined, undefined);
   if (!(caught instanceof TypeError)) throw caught;
   const reason = caught.cause instanceof Error ? caught.cause.message : caught.message;
@@ -206,7 +206,7 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 /** Seconds before retry `attempt + 1` when the answer named no wait: about 0.5, 1, 2 and on, with jitter. */
 const backoff = (attempt: number) => 0.5 * 2 ** attempt * (0.5 + Math.random() / 2);
 
-async function failure(response: Response): Promise<ScaffoldError> {
+export async function failure(response: Response): Promise<ScaffoldError> {
   const text = await response.text();
   const header = response.headers.get("Retry-After");
   const retryAfter = header === null || Number.isNaN(Number(header)) ? undefined : Number(header);

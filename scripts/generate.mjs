@@ -128,6 +128,24 @@ ${[...resources].map(([resource, methods]) => `  ${resource}: {\n${methods.map((
 `,
 );
 
+// The routes an app's pages call for its own users, bare or with a user's access token, which
+// the React kit in src/react sends. A token of a workspace never reaches a browser, so these
+// are the only ones a page can call.
+const appUserRoutes = catalog.commands.filter((command) => command.audience === "app_user").map((command) => {
+  if (!operations.has(command.name)) throw new Error(`${command.name} has no operation in openapi.json`);
+  return `  "${command.name}": { method: "${command.method}", path: "${command.path}" },`;
+});
+write(
+  "app_user.ts",
+  `import type { Route } from "../client.js";
+
+/** Each route an app's pages call for its own users, by command. */
+export const APP_USER_ROUTES = {
+${appUserRoutes.join("\n")}
+} as const satisfies Record<string, Route>;
+`,
+);
+
 const names = Object.keys(spec.components.schemas);
 const taken = names.filter((name) => RUNTIME_NAMES.has(name) || !/^[A-Za-z_]\w*$/.test(name));
 if (taken.length) throw new Error(`openapi.json schemas ${taken.join(", ")} can't be exported under their own names`);
