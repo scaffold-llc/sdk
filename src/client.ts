@@ -1,5 +1,6 @@
 import { COMMANDS, type ErrorCode, type Methods } from "./generated/methods.js";
 import type { operations } from "./generated/openapi.js";
+import type { RealtimeEvent } from "./generated/types.js";
 import { zipFolder } from "./folder.js";
 
 /** The API version this SDK was built for. */
@@ -33,6 +34,13 @@ export interface AppServerOptions {
 export interface AppUserOptions {
   /** The access token of the user the call acts as, from `app_auth.sign_in`. Check one a request brought with `verifyAccessToken` first. */
   accessToken: string;
+}
+
+export interface SubscribeOptions {
+  /** The user's access token, or a function that answers one, like the React kit's `getToken`. A stream ends when its token expires, so a function is asked again each time the stream is opened: answer a fresh token from it, or null once the user has signed out, which ends the subscription. */
+  accessToken: string | (() => string | null | Promise<string | null>);
+  /** Ends the subscription, as leaving the loop does. */
+  signal?: AbortSignal;
 }
 
 export interface Route {
@@ -104,7 +112,23 @@ export interface Scaffold extends Methods {
     /** Upload a folder as one zip, sent with `source.upload`. Leaves out `node_modules`, a `target` folder beside a `Cargo.toml`, folders whose name starts with a dot, like `.git`, and `.env`, `.env.local` and `.env.*.local` files, whose values belong in `env.set`. A link is refused. Needs Node. */
     upload(input: operations["source.upload"]["parameters"]["path"] & { dir: string }, options?: WriteOptions): ReturnType<Methods["source"]["upload"]>;
   };
+  realtime: Methods["realtime"] & {
+    /**
+     * A channel's events as they come, for one of your app's users: each message published from now on, or how many this subscription skipped. Runs in a browser or on a server. When the stream ends or the connection drops it is opened again, so the loop runs until you leave it or `signal` aborts. A refusal that waiting will not change, like an expired token given as a string, throws a `ScaffoldError`. `GET /v1/projects/{project_id}/realtime/channels/{channel}`
+     *
+     * @example
+     * for await (const event of scaffold.realtime.subscribe({ project_id, channel: "orders" }, { accessToken: () => session.access_token })) {
+     *   if (event.type === "message") console.log(event.data);
+     * }
+     */
+    subscribe(input: operations["realtime.subscribe"]["parameters"]["path"], options: SubscribeOptions): AsyncIterable<RealtimeEvent>;
+  };
 }
+
+const SUBSCRIBE: Route = { method: "GET", path: "/v1/projects/{project_id}/realtime/channels/{channel}", userToken: true };
+/** The longest a live stream stays quiet: Scaffold sends a comment every 15 seconds. */
+const STREAM_QUIET_MS = 45_000;
+const RECONNECT_MAX_SECONDS = 30;
 
 /** The Scaffold API client: `scaffold.<resource>.<action>(input)` for every public command. */
 export class Scaffold {
@@ -135,10 +159,11 @@ export class Scaffold {
     const source = this.source as unknown as Record<string, (input: Input, options?: CallOptions) => Promise<unknown>>;
     const { upload } = source;
     source.upload = async (input, options) => upload!(input.dir === undefined ? input : { project_id: input.project_id, archive: (await zipFolder(String(input.dir))).archive }, options);
+    Object.assign(this.realtime, { subscribe: (input: Input, options: SubscribeOptions) => this.#subscribe(input, options) });
   }
 
-  async #call(route: Route, input: Input, options: CallOptions): Promise<unknown> {
-    const rest = { ...input };
+  /** The route's address, its path filled from `rest`, which keeps the fields the path did not take. */
+  #url(route: Route, rest: Input): URL {
     const path = route.path.replace(/\{(\w+)\}/g, (_, name: string) => {
       const value = rest[name];
       if (value === undefined) throw new TypeError(`${route.method} ${route.path} needs ${name}`);
@@ -147,7 +172,64 @@ export class Scaffold {
       if (value === "." || value === "..") throw new TypeError(`${route.method} ${route.path} cannot take ${value} as ${name}`);
       return encodeURIComponent(String(value));
     });
-    const url = new URL(this.#baseUrl + path);
+    return new URL(this.#baseUrl + path);
+  }
+
+  async *#subscribe(input: Input, options: SubscribeOptions): AsyncGenerator<RealtimeEvent> {
+    const url = this.#url(SUBSCRIBE, { ...input });
+    const { signal } = options;
+    if (!options.accessToken) throw new TypeError("realtime.subscribe acts as one of your app's users, so pass { accessToken }, the one app_auth.sign_in answered or a function that answers it");
+    for (let failed = 0; !signal?.aborted; ) {
+      const accessToken = typeof options.accessToken === "function" ? await options.accessToken() : options.accessToken;
+      if (accessToken === null) return;
+      const stream = new AbortController();
+      const close = () => stream.abort();
+      signal?.addEventListener("abort", close, { once: true });
+      // Closes a stream that never answers, and then one that stays quiet past its keep-alive.
+      let quiet = setTimeout(close, this.#timeout);
+      let wait: number | undefined;
+      try {
+        const response = await fetch(url, { headers: { Accept: "text/event-stream", Authorization: `Bearer ${accessToken}`, "Scaffold-Version": this.#version }, redirect: "manual", signal: stream.signal });
+        if (!response.ok || !response.body) {
+          const error = await failure(response);
+          // Signing in again, or closing another stream, is the caller's to do. Anything else passes.
+          if (error.status < 500 && (error.status !== 429 || error.type === "too_many_streams")) throw error;
+          wait = error.retryAfter;
+          failed++;
+        } else {
+          failed = 0;
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          for (let unread = ""; ; ) {
+            clearTimeout(quiet);
+            quiet = setTimeout(close, STREAM_QUIET_MS);
+            const { done, value } = await reader.read();
+            if (done) break;
+            const events = (unread + decoder.decode(value, { stream: true })).split(/\r?\n\r?\n/);
+            unread = events.pop()!;
+            for (const event of events) {
+              const data = event.split(/\r?\n/).flatMap((line) => (line.startsWith("data:") ? [line.slice(5).replace(/^ /, "")] : []));
+              if (data.length) yield JSON.parse(data.join("\n")) as RealtimeEvent;
+            }
+          }
+        }
+      } catch (caught) {
+        // A lost connection or a closed quiet stream is opened again. Anything else is the caller's.
+        if (!(caught instanceof TypeError) && !(caught instanceof DOMException && caught.name === "AbortError")) throw caught;
+        failed++;
+      } finally {
+        clearTimeout(quiet);
+        signal?.removeEventListener("abort", close);
+        // Leaving the loop ends here, which closes the stream.
+        close();
+      }
+      await pause(wait ?? Math.min(backoff(failed), RECONNECT_MAX_SECONDS), signal);
+    }
+  }
+
+  async #call(route: Route, input: Input, options: CallOptions): Promise<unknown> {
+    const rest = { ...input };
+    const url = this.#url(route, rest);
     const headers: Record<string, string> = { Accept: "application/json", "Scaffold-Version": this.#version };
     if (route.userToken) {
       if (!options.accessToken) throw new TypeError(`${route.method} ${route.path} acts as one of your app's users, so pass { accessToken }, the one app_auth.sign_in answered`);
@@ -205,6 +287,14 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** Seconds before retry `attempt + 1` when the answer named no wait: about 0.5, 1, 2 and on, with jitter. */
 const backoff = (attempt: number) => 0.5 * 2 ** attempt * (0.5 + Math.random() / 2);
+
+/** Waits `seconds`, or until `signal` aborts. */
+const pause = (seconds: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) return resolve();
+    const timer = setTimeout(resolve, seconds * 1000);
+    signal?.addEventListener("abort", () => (clearTimeout(timer), resolve()), { once: true });
+  });
 
 export async function failure(response: Response): Promise<ScaffoldError> {
   const text = await response.text();

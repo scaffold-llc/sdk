@@ -198,6 +198,53 @@ describe("signing an app's users in from its server", () => {
   });
 });
 
+test("subscribe yields a channel's events, opens an ended stream again with a fresh token, stops at a refusal and closes the stream when the loop is left", async () => {
+  vi.unstubAllGlobals();
+  const message = (id: number) => `data: ${JSON.stringify({ type: "message", channel: "orders", data: { id } })}\n\n`;
+  const opened: (string | undefined)[] = [];
+  let closed!: () => void;
+  const leftOpen = new Promise<void>((resolve) => (closed = resolve));
+  const server = createServer((request, response) => {
+    opened.push(`${request.url} ${request.headers.accept} ${request.headers.authorization}`);
+    if (request.headers.authorization === "Bearer expired") return response.writeHead(401, { "Content-Type": "application/json" }).end(JSON.stringify({ error: { type: "unauthorized", message: "sign in again", request_id: "err_1" } }));
+    response.writeHead(200, { "Content-Type": "text/event-stream" });
+    if (request.headers.authorization === "Bearer stays") {
+      request.on("close", closed);
+      return response.write(message(9));
+    }
+    // A keep-alive comment, then an event cut across two packets.
+    response.write(`:\n\n${message(opened.length).slice(0, 20)}`);
+    setTimeout(() => response.end(`${message(opened.length).slice(20)}data: {"type":"skipped","count":3}\n\n`), 20);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const scaffold = new Scaffold({ baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
+  try {
+    const tokens = ["first", "second", "expired"];
+    const events: unknown[] = [];
+    const subscription = scaffold.realtime.subscribe({ project_id: "prj_1", channel: "orders" }, { accessToken: () => tokens.shift()! });
+    await expect(
+      (async () => {
+        for await (const event of subscription) events.push(event);
+      })(),
+    ).rejects.toMatchObject({ status: 401, type: "unauthorized" });
+    const skipped = { type: "skipped", count: 3 };
+    expect(events).toEqual([{ type: "message", channel: "orders", data: { id: 1 } }, skipped, { type: "message", channel: "orders", data: { id: 2 } }, skipped]);
+    expect(opened).toEqual(["first", "second", "expired"].map((token) => `/v1/projects/prj_1/realtime/channels/orders text/event-stream Bearer ${token}`));
+
+    // A signed-out user has no token, so nothing is opened.
+    for await (const event of scaffold.realtime.subscribe({ project_id: "prj_1", channel: "orders" }, { accessToken: async () => null })) throw new Error(`got ${event.type}`);
+    expect(opened).toHaveLength(3);
+
+    for await (const event of scaffold.realtime.subscribe({ project_id: "prj_1", channel: "orders" }, { accessToken: "stays" })) {
+      expect(event).toMatchObject({ data: { id: 9 } });
+      break;
+    }
+    await leftOpen;
+  } finally {
+    server.close();
+  }
+});
+
 describe("where secrets go", () => {
   const listen = async (server: Server) => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
