@@ -12,7 +12,7 @@ const spec = read("crates/server/openapi.json");
 const catalog = read("web/src/site/docs/catalog.json");
 const HEADER = "// Generated from crates/server/openapi.json and web/src/site/docs/catalog.json by npm run generate. Do not edit.\n";
 // The names src/index.ts exports itself, which no API type may take.
-const RUNTIME_NAMES = new Set(["Scaffold", "ScaffoldError", "ScaffoldOptions", "List", "WriteOptions", "AppServerOptions", "ErrorCode", "API_VERSION", "SignatureError", "WebhookEvent", "CronRun", "RawBody", "VerifyWebhookOptions", "VerifyCronRunOptions", "AppUserOptions", "AccessTokenClaims", "VerifyAccessTokenOptions", "SubscribeOptions", "FileBody", "UploadFileOptions"]);
+const RUNTIME_NAMES = new Set(["Scaffold", "ScaffoldError", "ScaffoldOptions", "List", "WriteOptions", "AppServerOptions", "ErrorCode", "API_VERSION", "SignatureError", "WebhookEvent", "CronRun", "RawBody", "VerifyWebhookOptions", "VerifyCronRunOptions", "AppUserOptions", "AccessTokenClaims", "VerifyAccessTokenOptions", "SubscribeOptions", "FileBody", "UploadFileOptions", "RequestOptions"]);
 // The headers an app user route takes when the app's own server may call it for its users.
 const APP_SECRET = "Scaffold-App-Secret";
 const CLIENT_IP = "Scaffold-Client-Ip";
@@ -76,13 +76,13 @@ function method(command) {
   const idempotent = parameters.some((parameter) => parameter.in === "header" && parameter.name === "Idempotency-Key");
   const appServer = takesHeader(operation, APP_SECRET);
   const userToken = asAppUser(operation);
-  const options = [...(idempotent ? ["WriteOptions"] : []), ...(takesHeader(operation, CLIENT_IP) ? ["AppServerOptions"] : []), ...(userToken ? ["AppUserOptions"] : [])];
+  const options = [idempotent ? "WriteOptions" : "RequestOptions", ...(takesHeader(operation, CLIENT_IP) ? ["AppServerOptions"] : []), ...(userToken ? ["AppUserOptions"] : [])];
 
   const unbuilt = command.implemented ? "" : " Not built yet, so it answers 501 `not_implemented`.";
   const doc = `${command.description}${unbuilt} \`${method} ${path}\``;
   if (doc.includes("*/")) throw new Error(`${command.name}'s description would end its doc comment`);
   // The user's access token is the one option a call cannot leave out.
-  const args = [`input${required ? "" : "?"}: ${input}`, ...(options.length ? [`options${userToken ? "" : "?"}: ${options.join(" & ")}`] : [])].join(", ");
+  const args = `input${required ? "" : "?"}: ${input}, options${userToken ? "" : "?"}: ${options.join(" & ")}`;
   return {
     resource,
     action,
@@ -110,7 +110,7 @@ for (const command of catalog.commands.filter((command) => command.audience === 
 const codes = [...new Set(catalog.errors.map((error) => error.type))];
 write(
   "methods.ts",
-  `import type { AppServerOptions, AppUserOptions, List, Route, WriteOptions } from "../client.js";
+  `import type { AppServerOptions, AppUserOptions, List, RequestOptions, Route, WriteOptions } from "../client.js";
 import type { operations } from "./openapi.js";
 
 /** Every \`code\` a failed call can answer with. */

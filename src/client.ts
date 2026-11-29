@@ -13,7 +13,7 @@ export interface ScaffoldOptions {
   baseUrl?: string;
   /** Milliseconds per request. Defaults to `30000`. */
   timeout?: number;
-  /** Retries for 429 and 5xx answers, timeouts and lost connections, with backoff. Defaults to `2`. */
+  /** Retries for 429 and 5xx answers, timeouts and lost connections, with backoff or after the wait the answer asks for. An answer that asks for more than a minute is thrown, not waited for. Defaults to `2`. */
   maxRetries?: number;
   /** The API version every request sends as `Scaffold-Version`. Defaults to the SDK's own, `2026-10-01`. */
   version?: string;
@@ -21,7 +21,17 @@ export interface ScaffoldOptions {
   appSecret?: string;
 }
 
-export interface WriteOptions {
+/** What any one call takes as its options, in place of the client's own. */
+export interface RequestOptions {
+  /** Cancels the call and its retries: it then throws the signal's reason. Pass a route handler's `request.signal`, or abort when a page moves on. */
+  signal?: AbortSignal;
+  /** Milliseconds for each try of this call, in place of the client's `timeout`. */
+  timeout?: number;
+  /** Retries for this call, in place of the client's `maxRetries`. `0` sends it once. */
+  maxRetries?: number;
+}
+
+export interface WriteOptions extends RequestOptions {
   /** A retried write with the same key returns the first result instead of running twice. Defaults to a new key per call, which the SDK's own retries reuse. */
   idempotencyKey?: string;
 }
@@ -70,10 +80,10 @@ export class ScaffoldError extends Error {
     message: string,
     /** The input field at fault, like `title`. */
     readonly param: string | undefined,
-    /** What support finds the failure by. */
+    /** What support finds the failure by: the error body's `request_id`, else the answer's `Request-Id` header. */
     readonly requestId: string | undefined,
     readonly details: unknown,
-    /** Seconds the answer asked to wait before trying again. */
+    /** Seconds the answer asked to wait before trying again: its `Retry-After`, else a 429's `RateLimit-Reset`. */
     readonly retryAfter: number | undefined,
     /** The docs on every error type and what to do about it. */
     readonly doc?: string,
@@ -132,7 +142,7 @@ export interface Scaffold extends Methods {
      */
     upload(input: Parameters<Methods["storage"]["upload_sign"]>[0] & { body: FileBody; content_type?: string }, options?: WriteOptions): Promise<StoredFile>;
     /** Read one file in one call: signs a URL with `storage.download_sign` and answers its bytes as a Blob, whose `type` is the file's Content-Type. */
-    download(input: Parameters<Methods["storage"]["download_sign"]>[0]): Promise<Blob>;
+    download(input: Parameters<Methods["storage"]["download_sign"]>[0], options?: RequestOptions): Promise<Blob>;
   };
 }
 
@@ -140,6 +150,8 @@ const SUBSCRIBE: Route = { method: "GET", path: "/v1/projects/{project_id}/realt
 /** The longest a live stream stays quiet: Scaffold sends a comment every 15 seconds. */
 const STREAM_QUIET_MS = 45_000;
 const RECONNECT_MAX_SECONDS = 30;
+/** The longest wait an answer may ask for and still be retried. A longer one is the caller's to plan. */
+const RETRY_WAIT_MAX_SECONDS = 60;
 
 /** The Scaffold API client: `scaffold.<resource>.<action>(input)` for every public command. */
 export class Scaffold {
@@ -173,11 +185,11 @@ export class Scaffold {
     Object.assign(this.realtime, { subscribe: (input: Input, options: SubscribeOptions) => this.#subscribe(input, options) });
     const { upload_sign, download_sign } = this.storage;
     Object.assign(this.storage, {
-      upload: async ({ body, content_type, ...input }: Parameters<typeof upload_sign>[0] & { body: FileBody; content_type?: string }, options?: WriteOptions) => uploadFile((await upload_sign(input, options)).url, body, { contentType: content_type }),
+      upload: async ({ body, content_type, ...input }: Parameters<typeof upload_sign>[0] & { body: FileBody; content_type?: string }, options?: WriteOptions) => uploadFile((await upload_sign(input, options)).url, body, { contentType: content_type, signal: options?.signal }),
       // The signed URL is its own permission, so the token stays out of both transfers.
-      download: async (input: Parameters<typeof download_sign>[0]) => {
-        const { url } = await download_sign(input);
-        const response = await fetch(url).catch((caught: unknown) => {
+      download: async (input: Parameters<typeof download_sign>[0], options?: RequestOptions) => {
+        const { url } = await download_sign(input, options);
+        const response = await fetch(url, { signal: options?.signal }).catch((caught: unknown) => {
           throw unanswered(caught, `the download of ${input.name}`, 0);
         });
         if (!response.ok) throw await failure(response);
@@ -277,22 +289,28 @@ export class Scaffold {
       body = JSON.stringify(rest);
     }
 
+    const { signal, timeout = this.#timeout, maxRetries = this.#maxRetries } = options;
     for (let attempt = 0; ; attempt++) {
       let error: ScaffoldError;
       try {
+        signal?.throwIfAborted();
+        const ends = AbortSignal.timeout(timeout);
         // A redirect would carry the app secret to wherever it points, so it fails as unexpected_response.
-        const response = await fetch(url, { method: route.method, headers, body, redirect: "manual", signal: AbortSignal.timeout(this.#timeout) });
+        const response = await fetch(url, { method: route.method, headers, body, redirect: "manual", signal: signal ? AbortSignal.any([signal, ends]) : ends });
         if (response.ok) return await (response.headers.get("Content-Type")?.includes("json") ? response.json() : response.blob());
         error = await failure(response);
         if (error.status === 401 && !route.appServer && !route.userToken && !this.#token) error.message = "no token was sent: pass { token } to new Scaffold() or set SCAFFOLD_TOKEN";
       } catch (caught) {
-        error = unanswered(caught, `${route.method} ${route.path}`, this.#timeout);
+        // The caller's own abort is theirs to read, whatever its reason, and never retried.
+        if (signal?.aborted) throw signal.reason;
+        error = unanswered(caught, `${route.method} ${route.path}`, timeout);
       }
       // A 429 or 503 never ran. A 501 answers the same until the platform changes. Any other 5xx,
       // or no answer, is sent again only when that cannot run it twice.
       const retryable = error.status === 429 || error.status === 503 || ((error.status === 0 || (error.status >= 500 && error.status !== 501)) && (route.method === "GET" || route.idempotent));
-      if (!retryable || attempt >= this.#maxRetries) throw error;
-      await new Promise((resolve) => setTimeout(resolve, (error.retryAfter ?? backoff(attempt)) * 1000));
+      const wait = error.retryAfter ?? backoff(attempt);
+      if (!retryable || attempt >= maxRetries || wait > RETRY_WAIT_MAX_SECONDS) throw error;
+      await pause(wait, signal);
     }
   }
 }
@@ -372,8 +390,12 @@ const pause = (seconds: number, signal?: AbortSignal) =>
 
 export async function failure(response: Response): Promise<ScaffoldError> {
   const text = await response.text();
-  const header = response.headers.get("Retry-After");
-  const retryAfter = header === null || Number.isNaN(Number(header)) ? undefined : Number(header);
+  const seconds = (name: string) => {
+    const header = response.headers.get(name);
+    return header === null || Number.isNaN(Number(header)) ? undefined : Number(header);
+  };
+  const retryAfter = seconds("Retry-After") ?? (response.status === 429 ? seconds("RateLimit-Reset") : undefined);
+  const requestId = response.headers.get("Request-Id") ?? undefined;
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -383,7 +405,7 @@ export async function failure(response: Response): Promise<ScaffoldError> {
   const error = (parsed as { error?: { type?: unknown; message?: unknown; param?: unknown; request_id?: unknown; details?: unknown; doc?: unknown } } | undefined)?.error;
   if (typeof error?.type === "string" && typeof error.message === "string") {
     const text = (value: unknown) => (typeof value === "string" ? value : undefined);
-    return new ScaffoldError(response.status, error.type as ErrorCode, error.message, text(error.param), text(error.request_id), error.details, retryAfter, text(error.doc));
+    return new ScaffoldError(response.status, error.type as ErrorCode, error.message, text(error.param), text(error.request_id) ?? requestId, error.details, retryAfter, text(error.doc));
   }
-  return new ScaffoldError(response.status, "unexpected_response", `HTTP ${response.status}: ${text.slice(0, 200)}`, undefined, undefined, undefined, retryAfter);
+  return new ScaffoldError(response.status, "unexpected_response", `HTTP ${response.status}: ${text.slice(0, 200)}`, undefined, requestId, undefined, retryAfter);
 }

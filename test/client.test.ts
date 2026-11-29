@@ -431,6 +431,32 @@ describe("errors", () => {
     expect(sent).toHaveLength(1);
   });
 
+  test("a call's own maxRetries, timeout and signal replace the client's: an abort throws its reason and ends the retries, and an answer that asks for over a minute is thrown, not waited for", async () => {
+    const scaffold = new Scaffold({ token: "scf_live_a", timeout: 60_000 });
+    answers.push(failed(503, "unavailable", { "Retry-After": "0" }));
+    await expect(scaffold.account.get(undefined, { maxRetries: 0 })).rejects.toMatchObject({ type: "unavailable" });
+    expect(sent).toHaveLength(1);
+
+    // A proxy's 429 has no error body: the wait and the request id come from its headers.
+    answers = [new Response("slow down", { status: 429, headers: { "RateLimit-Reset": "600", "Request-Id": "err_7" } })];
+    await expect(scaffold.account.get()).rejects.toMatchObject({ status: 429, retryAfter: 600, requestId: "err_7" });
+    expect(sent).toHaveLength(2);
+
+    const leaving = new AbortController();
+    answers = [failed(503, "unavailable", { "Retry-After": "30" })];
+    const waiting = scaffold.task.create({ workspace_id: "wsp_1", title: "Ship it" }, { signal: leaving.signal });
+    setTimeout(() => leaving.abort(new Error("the page moved on")), 10);
+    await expect(waiting).rejects.toThrow("the page moved on");
+    expect(sent).toHaveLength(3);
+
+    vi.stubGlobal("fetch", (_url: URL, init: RequestInit) => new Promise((_resolve, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))));
+    await expect(scaffold.account.get(undefined, { timeout: 10, maxRetries: 0 })).rejects.toMatchObject({ type: "timeout", message: expect.stringContaining("10 ms") });
+    const unanswered = new AbortController();
+    const sentOnce = scaffold.account.get(undefined, { signal: unanswered.signal });
+    unanswered.abort();
+    await expect(sentOnce).rejects.toHaveProperty("name", "AbortError");
+  });
+
   test("other failures are not retried", async () => {
     answers.push(failed(409, "stale_version"));
     await expect(new Scaffold({ token: "scf_live_a" }).account.get()).rejects.toMatchObject({ type: "stale_version" });
