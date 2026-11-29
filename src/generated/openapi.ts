@@ -1927,7 +1927,7 @@ export interface paths {
         /** @description List a project's cron jobs with their next time and newest fires. */
         get: operations["cron.list"];
         put?: never;
-        /** @description Paid plan: POST to a path of the project's live app on a cron schedule, waking it if asleep. Each fire runs once, signed by a Scaffold-Signature JWT the project's JWKS verifies. At most 2 fires run at once per project and 8 per workspace; times that pass while one waits show as one missed fire, and the newest runs. */
+        /** @description Paid plan: POST to a path of the project's live app on a cron schedule, or once at run_at, waking it if asleep. Each fire runs once, signed by a Scaffold-Signature JWT the project's JWKS verifies. At most 2 fires run at once per project and 8 per workspace; times that pass while one waits show as one missed fire, and the newest runs. */
         post: operations["cron.create"];
         delete?: never;
         options?: never;
@@ -1949,7 +1949,7 @@ export interface paths {
         delete: operations["cron.delete"];
         options?: never;
         head?: never;
-        /** @description Change a cron job's schedule, timezone or path, or pause and resume it. */
+        /** @description Change a cron job's schedule, run_at, timezone or path, or pause and resume it. */
         patch: operations["cron.update"];
         trace?: never;
     };
@@ -8113,7 +8113,12 @@ export interface components {
             /** @description The app path each fire POSTs to, like /api/cron/cleanup. */
             path: string;
             project_id: components["schemas"]["ProjectId"];
-            /** @description Five cron fields: minute, hour, day of month, month and day of week. */
+            /** @description Made with `run_at`: the time it fires once at, and no more after. */
+            run_at?: string | null;
+            /**
+             * @description Five cron fields: minute, hour, day of month, month and day of week. For a job made
+             *     with `run_at`, the minute it fires at.
+             */
             schedule: string;
             /** @description The IANA timezone the schedule reads in, like Europe/Berlin. */
             timezone: string;
@@ -8125,6 +8130,12 @@ export interface components {
             /** @description False pauses it, true resumes it from its next time. */
             enabled?: boolean | null;
             path?: string | null;
+            /**
+             * @description A new time to fire once at, which makes a repeating job fire only then.
+             * @default null
+             */
+            run_at?: string | null;
+            /** @description A new schedule, which makes a job made with `run_at` repeat. */
             schedule?: string | null;
             timezone?: string | null;
         };
@@ -9564,8 +9575,13 @@ export interface components {
         NewCronJob: {
             /** @description The app path to POST to, starting with /. */
             path: string;
-            /** @description Five cron fields, like `*\/15 * * * *` or `0 9 * * MON-FRI`; every minute at most. */
-            schedule: string;
+            /** @description Fire once instead, at this time within the next year, like 2026-12-05T09:00:00Z. Seconds round up to the next minute. @default null */
+            run_at?: string | null;
+            /**
+             * @description Five cron fields, like `*\/15 * * * *` or `0 9 * * MON-FRI`; every minute at most. Or
+             *     `run_at` in its place.
+             */
+            schedule?: string | null;
             /** @description An IANA timezone, like Europe/Berlin. Left out, UTC. */
             timezone?: string | null;
         };

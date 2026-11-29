@@ -517,11 +517,11 @@ export interface Methods {
     backup_restore(input: operations["app_db.backup_restore"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_db.backup_restore"]["responses"][200]["content"]["application/json"]>;
   };
   cron: {
-    /** Paid plan: POST to a path of the project's live app on a cron schedule, waking it if asleep. Each fire runs once, signed by a Scaffold-Signature JWT the project's JWKS verifies. At most 2 fires run at once per project and 8 per workspace; times that pass while one waits show as one missed fire, and the newest runs. `POST /v1/projects/{project_id}/cron-jobs` */
+    /** Paid plan: POST to a path of the project's live app on a cron schedule, or once at run_at, waking it if asleep. Each fire runs once, signed by a Scaffold-Signature JWT the project's JWKS verifies. At most 2 fires run at once per project and 8 per workspace; times that pass while one waits show as one missed fire, and the newest runs. `POST /v1/projects/{project_id}/cron-jobs` */
     create(input: operations["cron.create"]["parameters"]["path"] & NonNullable<operations["cron.create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["cron.create"]["responses"][200]["content"]["application/json"]>;
     /** List a project's cron jobs with their next time and newest fires. `GET /v1/projects/{project_id}/cron-jobs` */
     list(input: operations["cron.list"]["parameters"]["path"], options?: RequestOptions): List<operations["cron.list"]["responses"][200]["content"]["application/json"], operations["cron.list"]["responses"][200]["content"]["application/json"][number]>;
-    /** Change a cron job's schedule, timezone or path, or pause and resume it. `PATCH /v1/cron-jobs/{cron_job_id}` */
+    /** Change a cron job's schedule, run_at, timezone or path, or pause and resume it. `PATCH /v1/cron-jobs/{cron_job_id}` */
     update(input: operations["cron.update"]["parameters"]["path"] & NonNullable<operations["cron.update"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["cron.update"]["responses"][200]["content"]["application/json"]>;
     /** Delete a cron job and its fires. It answers the job as it was. `DELETE /v1/cron-jobs/{cron_job_id}` */
     delete(input: operations["cron.delete"]["parameters"]["path"], options?: WriteOptions): Promise<operations["cron.delete"]["responses"][200]["content"]["application/json"]>;
