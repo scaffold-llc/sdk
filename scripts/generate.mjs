@@ -12,7 +12,7 @@ const spec = read("crates/server/openapi.json");
 const catalog = read("web/src/site/docs/catalog.json");
 const HEADER = "// Generated from crates/server/openapi.json and web/src/site/docs/catalog.json by npm run generate. Do not edit.\n";
 // The names src/index.ts exports itself, which no API type may take.
-const RUNTIME_NAMES = new Set(["Scaffold", "ScaffoldError", "ScaffoldOptions", "List", "WriteOptions", "AppServerOptions", "ErrorCode", "API_VERSION", "SignatureError", "WebhookEvent", "CronRun", "RawBody", "VerifyWebhookOptions", "VerifyCronRunOptions", "AppUserOptions", "AccessTokenClaims", "VerifyAccessTokenOptions", "SubscribeOptions"]);
+const RUNTIME_NAMES = new Set(["Scaffold", "ScaffoldError", "ScaffoldOptions", "List", "WriteOptions", "AppServerOptions", "ErrorCode", "API_VERSION", "SignatureError", "WebhookEvent", "CronRun", "RawBody", "VerifyWebhookOptions", "VerifyCronRunOptions", "AppUserOptions", "AccessTokenClaims", "VerifyAccessTokenOptions", "SubscribeOptions", "FileBody", "UploadFileOptions"]);
 // The headers an app user route takes when the app's own server may call it for its users.
 const APP_SECRET = "Scaffold-App-Secret";
 const CLIENT_IP = "Scaffold-Client-Ip";

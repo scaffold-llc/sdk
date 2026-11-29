@@ -245,6 +245,51 @@ test("subscribe yields a channel's events, opens an ended stream again with a fr
   }
 });
 
+test("storage.upload signs a URL and sends the file to it, and storage.download answers its bytes, neither transfer carrying the token", async () => {
+  vi.unstubAllGlobals();
+  const files = new Map<string, { type?: string; bytes: Buffer }>();
+  const transfers: string[] = [];
+  const server = createServer((request, response) => {
+    const url = new URL(request.url!, `http://${request.headers.host}`);
+    const answer = (status: number, body: unknown) => response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+    if (url.pathname.startsWith("/v1/projects/")) {
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      return request.on("end", () => {
+        const name: string = request.method === "POST" ? JSON.parse(Buffer.concat(chunks).toString()).name : url.searchParams.get("name");
+        answer(200, { project_id: "prj_1", name, method: request.method === "POST" ? "PUT" : "GET", url: `${url.origin}/v1/storage/prj_1/${encodeURIComponent(name)}?expires=1&signature=s`, expires_at: "2026-11-29T02:00:00Z" });
+      });
+    }
+    transfers.push(`${request.method} ${url.pathname} ${request.headers.authorization}`);
+    const held = files.get(url.pathname);
+    if (request.method === "GET") return held ? response.writeHead(200, { "Content-Type": held.type }).end(held.bytes) : answer(404, { error: { type: "not_found", message: "no such file", request_id: "err_1" } });
+    if (held) return answer(409, { error: { type: "conflict", message: "avatars/ada.png holds a file already", request_id: "err_2" } });
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => {
+      const bytes = Buffer.concat(chunks);
+      files.set(url.pathname, { type: request.headers["content-type"], bytes });
+      answer(200, { project_id: "prj_1", name: "avatars/ada.png", size_bytes: bytes.length, content_type: request.headers["content-type"], stored_at: "2026-11-29T01:00:00Z" });
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const scaffold = new Scaffold({ token: "sk_live_secret", baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
+  try {
+    const file = { project_id: "prj_1", name: "avatars/ada.png" };
+    const stored = await scaffold.storage.upload({ ...file, body: new Blob(["ada's face"], { type: "image/png" }) });
+    expect(stored).toMatchObject({ name: "avatars/ada.png", size_bytes: 10, content_type: "image/png" });
+
+    const read = await scaffold.storage.download(file);
+    expect([read.type, await read.text()]).toEqual(["image/png", "ada's face"]);
+
+    await expect(scaffold.storage.upload({ ...file, body: "another face", content_type: "text/plain" })).rejects.toMatchObject({ status: 409, type: "conflict" });
+    await expect(scaffold.storage.download({ project_id: "prj_1", name: "missing.txt" })).rejects.toBeInstanceOf(ScaffoldError);
+    expect(transfers).toEqual(["PUT /v1/storage/prj_1/avatars%2Fada.png undefined", "GET /v1/storage/prj_1/avatars%2Fada.png undefined", "PUT /v1/storage/prj_1/avatars%2Fada.png undefined", "GET /v1/storage/prj_1/missing.txt undefined"]);
+  } finally {
+    server.close();
+  }
+});
+
 describe("where secrets go", () => {
   const listen = async (server: Server) => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

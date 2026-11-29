@@ -1,6 +1,6 @@
 import { COMMANDS, type ErrorCode, type Methods } from "./generated/methods.js";
 import type { operations } from "./generated/openapi.js";
-import type { RealtimeEvent } from "./generated/types.js";
+import type { RealtimeEvent, StoredFile } from "./generated/types.js";
 import { zipFolder } from "./folder.js";
 
 /** The API version this SDK was built for. */
@@ -123,6 +123,17 @@ export interface Scaffold extends Methods {
      */
     subscribe(input: operations["realtime.subscribe"]["parameters"]["path"], options: SubscribeOptions): AsyncIterable<RealtimeEvent>;
   };
+  storage: Methods["storage"] & {
+    /**
+     * Store one file in one call: signs a URL with `storage.upload_sign` and sends `body` to it. Its Content-Type is `content_type`, else the Blob's own, else `application/octet-stream`. A name a file holds already is refused.
+     *
+     * @example
+     * const stored = await scaffold.storage.upload({ project_id, name: "avatars/ada.png", body: file });
+     */
+    upload(input: Parameters<Methods["storage"]["upload_sign"]>[0] & { body: FileBody; content_type?: string }, options?: WriteOptions): Promise<StoredFile>;
+    /** Read one file in one call: signs a URL with `storage.download_sign` and answers its bytes as a Blob, whose `type` is the file's Content-Type. */
+    download(input: Parameters<Methods["storage"]["download_sign"]>[0]): Promise<Blob>;
+  };
 }
 
 const SUBSCRIBE: Route = { method: "GET", path: "/v1/projects/{project_id}/realtime/channels/{channel}", userToken: true };
@@ -160,6 +171,19 @@ export class Scaffold {
     const { upload } = source;
     source.upload = async (input, options) => upload!(input.dir === undefined ? input : { project_id: input.project_id, archive: (await zipFolder(String(input.dir))).archive }, options);
     Object.assign(this.realtime, { subscribe: (input: Input, options: SubscribeOptions) => this.#subscribe(input, options) });
+    const { upload_sign, download_sign } = this.storage;
+    Object.assign(this.storage, {
+      upload: async ({ body, content_type, ...input }: Parameters<typeof upload_sign>[0] & { body: FileBody; content_type?: string }, options?: WriteOptions) => uploadFile((await upload_sign(input, options)).url, body, { contentType: content_type }),
+      // The signed URL is its own permission, so the token stays out of both transfers.
+      download: async (input: Parameters<typeof download_sign>[0]) => {
+        const { url } = await download_sign(input);
+        const response = await fetch(url).catch((caught: unknown) => {
+          throw unanswered(caught, `the download of ${input.name}`, 0);
+        });
+        if (!response.ok) throw await failure(response);
+        return response.blob();
+      },
+    });
   }
 
   /** The route's address, its path filled from `rest`, which keeps the fields the path did not take. */
@@ -271,6 +295,56 @@ export class Scaffold {
       await new Promise((resolve) => setTimeout(resolve, (error.retryAfter ?? backoff(attempt)) * 1000));
     }
   }
+}
+
+/** A file's bytes to store: a Blob or File, bytes, or text. */
+export type FileBody = Blob | ArrayBuffer | Uint8Array | string;
+
+export interface UploadFileOptions {
+  /** The file's Content-Type. Defaults to the Blob's own, then `application/octet-stream`. */
+  contentType?: string;
+  /** Called with the bytes sent so far and the total: as they go where the runtime reports it, which browsers do, and once when all are sent. */
+  onProgress?: (progress: { sent: number; total: number }) => void;
+  /** Stops the upload. */
+  signal?: AbortSignal;
+}
+
+/**
+ * Sends one file to `url`, which `storage.upload_sign` signed, and answers the stored file. Made for a browser: your server signs the URL and hands it over, so no token of yours is here. Throws a `ScaffoldError` when the upload is refused, like a name a file holds already.
+ *
+ * @example
+ * const stored = await uploadFile(url, input.files[0], { onProgress: ({ sent, total }) => (bar.value = sent / total) });
+ */
+export async function uploadFile(url: string, body: FileBody, options: UploadFileOptions = {}): Promise<StoredFile> {
+  const contentType = options.contentType || (body instanceof Blob && body.type) || "application/octet-stream";
+  const total = typeof body === "string" ? new TextEncoder().encode(body).length : body instanceof Blob ? body.size : body.byteLength;
+  const reported = options.onProgress && typeof XMLHttpRequest === "function";
+  const sent = reported ? putWithProgress(url, body, contentType, options) : fetch(url, { method: "PUT", headers: { "Content-Type": contentType }, body: body as BodyInit, signal: options.signal });
+  const response = await sent.catch((caught: unknown) => {
+    // A lost connection is a ScaffoldError like any other call's. An abort is thrown as it is.
+    throw caught instanceof TypeError ? unanswered(caught, "the upload", 0) : caught;
+  });
+  if (!response.ok) throw await failure(response);
+  options.onProgress?.({ sent: total, total });
+  return (await response.json()) as StoredFile;
+}
+
+/** A PUT that reports its progress, which `fetch` cannot, and answers as `fetch` does. */
+function putWithProgress(url: string, body: FileBody, contentType: string, { onProgress, signal }: UploadFileOptions): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const aborted = () => (signal?.reason as unknown) ?? new DOMException("The upload was aborted", "AbortError");
+    if (signal?.aborted) return reject(aborted());
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    request.setRequestHeader("Content-Type", contentType);
+    request.upload.onprogress = ({ loaded, total }) => onProgress?.({ sent: loaded, total });
+    // A Response refuses a body, even an empty one, beside a status that has none.
+    request.onload = () => resolve(new Response(request.responseText || null, { status: request.status, headers: { "Content-Type": request.getResponseHeader("Content-Type") ?? "" } }));
+    request.onerror = () => reject(new TypeError("the connection failed"));
+    request.onabort = () => reject(aborted());
+    signal?.addEventListener("abort", () => request.abort(), { once: true });
+    request.send(body as XMLHttpRequestBodyInit);
+  });
 }
 
 /** A call that got no answer as a ScaffoldError: `timeout` past `timeout` ms, `network` when the connection failed. Anything else is thrown as it is. */
