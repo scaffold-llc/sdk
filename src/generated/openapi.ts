@@ -1324,7 +1324,7 @@ export interface paths {
         /** @description List a workspace's projects, leaving out deleted ones. */
         get: operations["project.list"];
         put?: never;
-        /** @description Create a project in a workspace. Refused while a deleted one with the slug can be restored, unless ignore_restorable. A Free workspace holds 2 projects; server templates need the Paid plan. The static, go and rust templates start with a small working app as the project's first upload, so deploy.create puts it live with nothing uploaded: a page showing the project's name, or a JSON API on the app's database behind sign-in. */
+        /** @description Create a project in a workspace. Refused while a deleted one with the slug can be restored, unless ignore_restorable. A Free workspace holds 2 projects; server templates need the Paid plan. The static, go, rust and saas templates start with a small working app as the project's first upload, so deploy.create puts it live with nothing uploaded: a page showing the project's name, a JSON API on the app's database behind sign-in, or a web app with accounts, roles and an account page. */
         post: operations["project.create"];
         delete?: never;
         options?: never;
@@ -10159,7 +10159,7 @@ export interface components {
             suspended_at: string;
         };
         /** @enum {string} */
-        ProjectTemplate: "node" | "python" | "go" | "rust" | "static" | "booking" | "empty";
+        ProjectTemplate: "node" | "python" | "go" | "rust" | "static" | "booking" | "saas" | "empty";
         ProjectUsage: {
             /**
              * Format: uint64
