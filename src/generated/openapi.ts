@@ -1798,6 +1798,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/database/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ask a project's Postgres database one SELECT and read up to 200 rows of its answer, each value as text cut to 500 characters. It runs as the app's own database role in a read-only transaction of at most 5 seconds, so it reads what the app reads and writes nothing. */
+        post: operations["app_db.query"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/database/backups": {
         parameters: {
             query?: never;
@@ -6592,6 +6609,22 @@ export interface components {
             status: components["schemas"]["AppDbDumpStatus"];
         };
         AppDbDumpStatus: "preparing" | "ready" | "failed";
+        /** @description The body half of `app_db.query`. */
+        AppDbQueryBody: {
+            /** @description One SELECT with its values written in it, not as `$1`. At most 10,000 characters. */
+            sql: string;
+        };
+        AppDbQueryRows: {
+            columns: string[];
+            /** @description Whether the query answers more rows than those here. */
+            has_more: boolean;
+            project_id: components["schemas"]["ProjectId"];
+            /**
+             * @description Up to 200, in the query's order, and fewer once their text passes 256 KiB. Each value
+             *     as Postgres writes it as text, cut to 500 characters, or null.
+             */
+            rows: (string | null)[][];
+        };
         AppDbRestore: {
             /** @description The backup being put back. */
             backup_id: components["schemas"]["SnapshotId"];
@@ -19092,6 +19125,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppDbTableRows"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_db.query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_db.query`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppDbQueryBody"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppDbQueryRows"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */

@@ -83,6 +83,7 @@ export const COMMANDS = {
     get: { method: "GET", path: "/v1/projects/{project_id}/database" },
     table_list: { method: "GET", path: "/v1/projects/{project_id}/database/tables" },
     table_rows: { method: "GET", path: "/v1/projects/{project_id}/database/tables/{table}" },
+    query: { method: "POST", path: "/v1/projects/{project_id}/database/query" },
     backup_list: { method: "GET", path: "/v1/projects/{project_id}/database/backups" },
     backup_restore: { method: "POST", path: "/v1/projects/{project_id}/database/backups/{backup_id}/restore", idempotent: true },
   },
@@ -493,6 +494,8 @@ export interface Methods {
     table_list(input: operations["app_db.table_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_db.table_list"]["responses"][200]["content"]["application/json"]>;
     /** Read up to 50 rows of a table in a project's Postgres database, last first by primary key, optionally only those whose text holds a search, ignoring case. Each value comes as text cut to 500 characters. It runs in a read-only transaction of at most 5 seconds. `GET /v1/projects/{project_id}/database/tables/{table}` */
     table_rows(input: operations["app_db.table_rows"]["parameters"]["path"] & NonNullable<operations["app_db.table_rows"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["app_db.table_rows"]["responses"][200]["content"]["application/json"]>;
+    /** Ask a project's Postgres database one SELECT and read up to 200 rows of its answer, each value as text cut to 500 characters. It runs as the app's own database role in a read-only transaction of at most 5 seconds, so it reads what the app reads and writes nothing. `POST /v1/projects/{project_id}/database/query` */
+    query(input: operations["app_db.query"]["parameters"]["path"] & NonNullable<operations["app_db.query"]["requestBody"]>["content"]["application/json"], options?: RequestOptions): Promise<operations["app_db.query"]["responses"][200]["content"]["application/json"]>;
     /** Paid plan: list a project database's backups, newest first: daily at 03:00 UTC, before each restore and before each deploy's migrations, each kept 6 days. Also its latest restore and dump. `GET /v1/projects/{project_id}/database/backups` */
     backup_list(input: operations["app_db.backup_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_db.backup_list"]["responses"][200]["content"]["application/json"]>;
     /** Paid plan, owners only: put a backup in place of everything in a project's database, which is read-only from when the restore starts until it ends. Rows written since are lost, so the current data is backed up first as undo_backup_id; restoring that backup undoes this. A restore that fails leaves the database as it was. `POST /v1/projects/{project_id}/database/backups/{backup_id}/restore` */
