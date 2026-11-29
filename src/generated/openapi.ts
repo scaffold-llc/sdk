@@ -4177,6 +4177,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/auth/sign-out-everyone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Owners only: end every session of every user of a project's app at once, as after a leak. Everyone signs in again. */
+        post: operations["app_auth.sign_out_everyone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/auth/sign-ins": {
         parameters: {
             query?: never;
@@ -6950,6 +6967,15 @@ export interface components {
              * @description The same count over every project of the workspace, which the quota caps.
              */
             workspace_queued: number;
+        };
+        AppEveryoneSignedOut: {
+            /**
+             * Format: int64
+             * @description How many sessions ended.
+             */
+            ended_sessions: number;
+            signed_out_at: string;
+            signed_out_project_id: components["schemas"]["ProjectId"];
         };
         /** @description The body half of `app_auth.google_finish`. */
         AppGoogleCallback: {
@@ -28007,6 +28033,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppUserSignedOut"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.sign_out_everyone": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppEveryoneSignedOut"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */

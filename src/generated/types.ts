@@ -94,6 +94,7 @@ export type AppEmailSuppressionReason = components["schemas"]["AppEmailSuppressi
 export type AppEmailSuppressionRemoved = components["schemas"]["AppEmailSuppressionRemoved"];
 export type AppEmailTestBody = components["schemas"]["AppEmailTestBody"];
 export type AppEmailUsage = components["schemas"]["AppEmailUsage"];
+export type AppEveryoneSignedOut = components["schemas"]["AppEveryoneSignedOut"];
 export type AppGoogleCallback = components["schemas"]["AppGoogleCallback"];
 export type AppGoogleClient = components["schemas"]["AppGoogleClient"];
 export type AppGoogleStart = components["schemas"]["AppGoogleStart"];

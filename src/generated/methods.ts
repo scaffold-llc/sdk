@@ -241,6 +241,7 @@ export const COMMANDS = {
     user_session_list: { method: "GET", path: "/v1/projects/{project_id}/auth/users/{user_id}/sessions", items: true },
     user_session_revoke: { method: "DELETE", path: "/v1/projects/{project_id}/auth/users/{user_id}/sessions/{session_id}", idempotent: true },
     user_sign_out_everywhere: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/sign-out", idempotent: true },
+    sign_out_everyone: { method: "POST", path: "/v1/projects/{project_id}/auth/sign-out-everyone", idempotent: true },
     sign_in_event_list: { method: "GET", path: "/v1/projects/{project_id}/auth/sign-ins", items: true, more: { before: "id" } },
     sign_in_event_export: { method: "GET", path: "/v1/projects/{project_id}/auth/sign-ins/export" },
     user_delete: { method: "DELETE", path: "/v1/projects/{project_id}/auth/users/{user_id}", idempotent: true },
@@ -780,6 +781,8 @@ export interface Methods {
     user_session_revoke(input: operations["app_auth.user_session_revoke"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.user_session_revoke"]["responses"][200]["content"]["application/json"]>;
     /** End every session of an app user. `POST /v1/projects/{project_id}/auth/users/{user_id}/sign-out` */
     user_sign_out_everywhere(input: operations["app_auth.user_sign_out_everywhere"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.user_sign_out_everywhere"]["responses"][200]["content"]["application/json"]>;
+    /** Owners only: end every session of every user of a project's app at once, as after a leak. Everyone signs in again. `POST /v1/projects/{project_id}/auth/sign-out-everyone` */
+    sign_out_everyone(input: operations["app_auth.sign_out_everyone"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.sign_out_everyone"]["responses"][200]["content"]["application/json"]>;
     /** List a project's app sign-in events of the last 90 days, newest first, 100 at a time: sign-ups, sign-ins, wrong passwords, locks, emails and sign-outs, with place and IP. `GET /v1/projects/{project_id}/auth/sign-ins` */
     sign_in_event_list(input: operations["app_auth.sign_in_event_list"]["parameters"]["path"] & NonNullable<operations["app_auth.sign_in_event_list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["app_auth.sign_in_event_list"]["responses"][200]["content"]["application/json"], operations["app_auth.sign_in_event_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Owners only: download every app sign-in event a project keeps, the last 90 days, as JSON, newest first, with place and IP. `GET /v1/projects/{project_id}/auth/sign-ins/export` */
