@@ -4128,6 +4128,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/auth/server/users/{user_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description The app's own server, with its SCAFFOLD_AUTH_SECRET: give one of its users their roles, replacing the ones they had, as a Stripe webhook gives pro when a subscription starts and takes it back when it ends. Tokens the user holds keep their old roles until they refresh, within the hour. Run it again with the old roles to undo it. */
+        put: operations["app_auth.server_roles_set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/auth/users/{user_id}/email": {
         parameters: {
             query?: never;
@@ -7362,7 +7379,7 @@ export interface components {
              */
             version: number;
         };
-        /** @description The body half of `app_auth.user_roles_set`. */
+        /** @description The body half of `app_auth.user_roles_set` and `app_auth.server_roles_set`. */
         AppUserRoles: {
             /**
              * @description The user's roles from now on, replacing the ones they had. At most 10, each 1 to 32
@@ -7727,6 +7744,10 @@ export interface components {
             session_id: components["schemas"]["AppSessionId"];
         } | {
             /** @constant */
+            kind: "app_server";
+            project_id: components["schemas"]["ProjectId"];
+        } | {
+            /** @constant */
             kind: "agent";
             run_id: components["schemas"]["RunId"];
         } | {
@@ -7740,7 +7761,7 @@ export interface components {
          * @description How a change came in.
          * @enum {string}
          */
-        ChangeViaKind: "console" | "personal_token" | "oauth_app" | "app_user" | "agent" | "no_credential" | "cli";
+        ChangeViaKind: "console" | "personal_token" | "oauth_app" | "app_user" | "app_server" | "agent" | "no_credential" | "cli";
         /** @description A settlement's usage with the rates it was charged at. */
         Charge: {
             /** @description None when the version had no cache rates, so the call used no cache. */
@@ -28093,7 +28114,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description The body half of `app_auth.user_roles_set`. */
+        /** @description The body half of `app_auth.user_roles_set` and `app_auth.server_roles_set`. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AppUserRoles"];
@@ -28118,6 +28139,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.server_roles_set": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The `SCAFFOLD_AUTH_SECRET` every server app of the project gets. Only the app's own server holds it, never a browser. Missing, or a secret of no project or of another, it answers 401 `unauthorized`. */
+                "Scaffold-App-Secret": string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectId"];
+                user_id: components["schemas"]["AppUserId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.user_roles_set` and `app_auth.server_roles_set`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppUserRoles"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppUser"];
                 };
             };
             /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */

@@ -1,7 +1,9 @@
-import { SignatureError, verifyAccessToken, type AccessTokenClaims } from "@scaffold-llc/sdk";
+import { Scaffold, SignatureError, verifyAccessToken, verifyWebhook, type AccessTokenClaims } from "@scaffold-llc/sdk";
 
 // The server half of <CheckoutButton />, <PricingTable /> and <CustomerPortalButton /> from
 // @scaffold-llc/sdk/react, for any server that hands you a Request: Next.js, Hono, Bun, Deno.
+// The Stripe webhook gives paying users the pro role for requireUser({ role: "pro" }) and
+// <Protect role="pro">.
 
 // The secret key of your Stripe account, the one connected to the project, set as a variable of the project.
 const STRIPE_KEY = process.env.STRIPE_KEY!;
@@ -60,4 +62,34 @@ export async function billingPortal(request: Request, customerOf: (userId: strin
   if (!customer) return refusal(404, "You have no plan to manage yet.");
   const page = await stripe("billing_portal/sessions", { customer, return_url: `${APP_URL}/account` });
   return Response.json({ url: page.url });
+}
+
+/** The fields of the Stripe events below that this app reads. */
+type StripeEvent = { type: string; data: { object: { client_reference_id?: string | null; customer?: string } } };
+
+// Sets roles as the app's own server, with the SCAFFOLD_AUTH_SECRET every server app gets.
+const scaffold = new Scaffold();
+
+// POST /api/stripe/webhook: a paid checkout gives the user pro, and the end of their subscription
+// takes it back. Their next token, within the hour, carries it. This app's only role is pro, so
+// an empty list clears just that. `saveCustomer` and `userOfCustomer` keep a user's customer id.
+export async function stripeWebhook(request: Request, saveCustomer: (userId: string, customer: string) => Promise<void>, userOfCustomer: (customer: string) => Promise<string | undefined>): Promise<Response> {
+  let event: StripeEvent;
+  try {
+    event = await verifyWebhook<StripeEvent>(await request.text(), request.headers.get("stripe-signature"), process.env.SCAFFOLD_STRIPE_WEBHOOK_SECRET!);
+  } catch (error) {
+    if (error instanceof SignatureError) return new Response(error.message, { status: 400 });
+    throw error;
+  }
+  const project_id = process.env.SCAFFOLD_PROJECT_ID!;
+  const { client_reference_id: userId, customer } = event.data.object;
+  if (event.type === "checkout.session.completed" && userId && customer) {
+    await saveCustomer(userId, customer);
+    await scaffold.app_auth.server_roles_set({ project_id, user_id: userId, roles: ["pro"] });
+  }
+  if (event.type === "customer.subscription.deleted" && customer) {
+    const user_id = await userOfCustomer(customer);
+    if (user_id) await scaffold.app_auth.server_roles_set({ project_id, user_id, roles: [] });
+  }
+  return new Response(null, { status: 204 });
 }
