@@ -30,6 +30,7 @@ export type AdminLedgerEntry = components["schemas"]["AdminLedgerEntry"];
 export type AdminMembership = components["schemas"]["AdminMembership"];
 export type AdminPasskeyCheckStartInput = components["schemas"]["AdminPasskeyCheckStartInput"];
 export type AdminPerson = components["schemas"]["AdminPerson"];
+export type AdminPersonDeletion = components["schemas"]["AdminPersonDeletion"];
 export type AdminRemoved = components["schemas"]["AdminRemoved"];
 export type AdminSupportRequest = components["schemas"]["AdminSupportRequest"];
 export type AdminUnlock = components["schemas"]["AdminUnlock"];

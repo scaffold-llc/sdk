@@ -6265,6 +6265,10 @@ export interface components {
         };
         /** @description A person's account as an admin sees it to answer them. */
         AdminPerson: {
+            /** @description Whether they are an admin, whose account `admin.account_delete` refuses to delete. */
+            admin: boolean;
+            /** @description Set while the account waits to be erased. */
+            deletion?: components["schemas"]["AdminPersonDeletion"] | null;
             email: string;
             /**
              * Format: int64
@@ -6280,6 +6284,16 @@ export interface components {
              *     aside.
              */
             workspaces: components["schemas"]["AdminMembership"][];
+        };
+        /** @description An account waiting to be erased, and who can stop that. */
+        AdminPersonDeletion: {
+            /**
+             * @description Why an admin started it, which `admin.account_delete_stop` stops. None when the person
+             *     deleted their own account, which only their own `account.restore` stops.
+             */
+            admin_reason?: components["schemas"]["AdminDeletionReason"] | null;
+            erase_after: string;
+            requested_at: string;
         };
         AdminRemoved: {
             admin_removed_at: string;
