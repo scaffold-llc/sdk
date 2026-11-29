@@ -73,6 +73,7 @@ export type AppDbBackup = components["schemas"]["AppDbBackup"];
 export type AppDbBackupKind = components["schemas"]["AppDbBackupKind"];
 export type AppDbBackupNotice = components["schemas"]["AppDbBackupNotice"];
 export type AppDbBackups = components["schemas"]["AppDbBackups"];
+export type AppDbColumn = components["schemas"]["AppDbColumn"];
 export type AppDbDump = components["schemas"]["AppDbDump"];
 export type AppDbDumpStatus = components["schemas"]["AppDbDumpStatus"];
 export type AppDbQueryBody = components["schemas"]["AppDbQueryBody"];

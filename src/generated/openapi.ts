@@ -1805,7 +1805,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List the tables in a project's Postgres database with each one's estimated rows and stored size. It only reads. */
+        /** @description List the tables in a project's Postgres database with each one's columns and types, estimated rows and stored size. It only reads. */
         get: operations["app_db.table_list"];
         put?: never;
         post?: never;
@@ -1822,7 +1822,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Read up to 50 rows of a table in a project's Postgres database, last first by primary key, optionally only those whose text holds a search, ignoring case. Each value comes as text cut to 500 characters. It runs in a read-only transaction of at most 5 seconds. */
+        /** @description Read up to 50 rows of a table in a project's Postgres database, last first by primary key, from an offset, optionally only those whose text holds a search, ignoring case. Each value comes as text cut to 500 characters. It runs in a read-only transaction of at most 5 seconds. */
         get: operations["app_db.table_rows"];
         put?: never;
         post?: never;
@@ -7022,6 +7022,12 @@ export interface components {
             project_id: components["schemas"]["ProjectId"];
             restore?: components["schemas"]["AppDbRestore"] | null;
         };
+        AppDbColumn: {
+            name: string;
+            nullable: boolean;
+            /** @description As Postgres writes it, like `timestamp with time zone` or `numeric(10,2)`. */
+            type: string;
+        };
         AppDbDump: {
             /** @description An hour after it is ready. */
             expires_at?: string | null;
@@ -7074,6 +7080,8 @@ export interface components {
         };
         AppDbRestoreStatus: "restored" | "restoring" | "failed";
         AppDbTable: {
+            /** @description In the table's order. */
+            columns: components["schemas"]["AppDbColumn"][];
             /**
              * Format: int64
              * @description Postgres's count of live rows, which trails the latest writes by a moment.
@@ -7092,10 +7100,7 @@ export interface components {
             /** @description Whether more rows match than those answered. */
             has_more: boolean;
             project_id: components["schemas"]["ProjectId"];
-            /**
-             * @description Up to 50, last first by primary key when the table has one. Each value as Postgres
-             *     writes it as text, cut to 500 characters, or null.
-             */
+            /** @description Up to 50 from the offset, last first by primary key, or by where Postgres stores them in a table without one. Each value as Postgres writes it as text, cut to 500 characters, or null. */
             rows: (string | null)[][];
             schema: string;
             table: string;
@@ -19890,6 +19895,8 @@ export interface operations {
     "app_db.table_rows": {
         parameters: {
             query?: {
+                /** @description Rows to skip, 50 for the second page. Left out, 0. */
+                offset?: number;
                 /** @description The table's schema, as app_db.table_list names it. Left out, `public`. */
                 schema?: string;
                 /** @description Only rows whose text holds this, ignoring case. At most 200 characters. */
