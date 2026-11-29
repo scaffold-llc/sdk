@@ -13,6 +13,8 @@ export const APP_USER_ROUTES = {
   "app_auth.session_revoke": { method: "DELETE", path: "/v1/projects/{project_id}/auth/sessions/{session_id}" },
   "app_auth.user_get": { method: "GET", path: "/v1/projects/{project_id}/auth/user" },
   "app_auth.jwks_get": { method: "GET", path: "/v1/projects/{project_id}/auth/.well-known/jwks.json" },
+  "app_auth.google_start": { method: "POST", path: "/v1/projects/{project_id}/auth/google/start" },
+  "app_auth.google_finish": { method: "POST", path: "/v1/projects/{project_id}/auth/google/finish" },
   "app_auth.email_send": { method: "POST", path: "/v1/projects/{project_id}/auth/email" },
   "app_auth.verify": { method: "POST", path: "/v1/projects/{project_id}/auth/verify" },
   "app_auth.password_reset": { method: "POST", path: "/v1/projects/{project_id}/auth/password-reset" },

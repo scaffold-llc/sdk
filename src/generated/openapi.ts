@@ -4184,11 +4184,63 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Show where a project's auth emails may link to. */
+        /** @description Show where a project's auth emails may link to, and the Google client its users sign in with, if any. */
         get: operations["app_auth.settings_get"];
         put?: never;
         /** @description Replace the site URL a project's auth emails link to and the other URLs they may. */
         post: operations["app_auth.settings_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Let a project's app users sign in with Google, through the OAuth client of your own Google Cloud project: pass its client ID and secret. The secret is encrypted at rest and never shown again. In Google Cloud, list each app page that finishes a sign-in as an authorized redirect URI, and allow the same pages with app_auth.settings_update. Running it again replaces the client. */
+        put: operations["app_auth.google_set"];
+        post?: never;
+        /** @description Turn off Google sign-in for a project's app and forget its Google client. Users who signed in with Google keep their accounts and sign in by email link or code. Setting the client again connects them as before. */
+        delete: operations["app_auth.google_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Start signing a user in to a project's app with Google: answers Google's consent page to send the browser to, and the flow secret to keep in that browser. Google sends the browser back to redirect_to, a page of the app that calls app_auth.google_finish. */
+        post: operations["app_auth.google_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/google/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Finish a trip to Google with the flow secret and the state and code of the query Google sent back, answering tokens like app_auth.sign_in. A Google account that signed in before signs in to its user. Otherwise it joins the user who has its email, or makes one, and only when Google verified that email. */
+        post: operations["app_auth.google_finish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6546,6 +6598,11 @@ export interface components {
             workspace_id: components["schemas"]["WorkspaceId"];
         };
         AppAuthSettings: {
+            /**
+             * @description The Google client `app_auth.google_set` stored, whose secret is never shown. None while
+             *     the app has no Google sign-in.
+             */
+            google_client_id?: string | null;
             project_id: components["schemas"]["ProjectId"];
             /**
              * @description The other URLs an email may link to, as a request's `redirect_to`. A URL also allows
@@ -6860,6 +6917,41 @@ export interface components {
              */
             workspace_queued: number;
         };
+        /** @description The body half of `app_auth.google_finish`. */
+        AppGoogleCallback: {
+            /** @description That query's `code`, set when the person allowed the sign-in. */
+            code?: string | null;
+            /** @description That query's `error`, set when they did not, like `access_denied` for a cancel. */
+            error?: string | null;
+            /** @description The secret `app_auth.google_start` answered with. */
+            flow: string;
+            /** @description The `state` of the query Google sent the browser back with. */
+            state: string;
+        };
+        /** @description The body half of `app_auth.google_set`. */
+        AppGoogleClient: {
+            /** @description The client ID of an OAuth client of type Web application in your Google Cloud project. */
+            client_id: string;
+            /** @description That client's secret. Scaffold seals it and never shows it again. */
+            client_secret: string;
+        };
+        /** @description The body half of `app_auth.google_start`. */
+        AppGoogleStart: {
+            /** @description The page of the app Google sends the browser back to, allowed by the project's settings. */
+            redirect_to: string;
+        };
+        /** @description Where to send the browser, and the secret that finishes the trip. */
+        AppGoogleStarted: {
+            /** @description When the trip stops working, 10 minutes after it started. */
+            expires_at: string;
+            /**
+             * @description Keep it in the browser that started, like in session storage, and send it to
+             *     `app_auth.google_finish`: only that browser finishes the trip.
+             */
+            flow: string;
+            /** @description Google's consent page. */
+            url: string;
+        };
         /** @description The body half of `email.send`. */
         AppMessageBody: {
             body: string;
@@ -6946,7 +7038,7 @@ export interface components {
         AppSignInEventFilter: "failed" | "sign_ups" | "password_resets";
         AppSignInEventKind: ("signed_up" | "signed_in" | "wrong_password" | "confirmation_sent" | "magic_link_sent" | "password_reset_sent" | "password_reset" | "password_changed" | "signed_out") | "locked";
         /** @description How a session signed in. */
-        AppSignInMethod: "password" | "email_link" | "email_code";
+        AppSignInMethod: "password" | "email_link" | "email_code" | "google";
         /** @description The body half of `app_auth.sign_out`, which may be left out. */
         AppSignOut: {
             /** @description Ends this token's session instead of the access token's, also once that has expired. */
@@ -27981,6 +28073,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.google_set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.google_set`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppGoogleClient"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppAuthSettings"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.google_remove": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppAuthSettings"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.google_start": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Only from the app's own server, never a browser: the `SCAFFOLD_AUTH_SECRET` every server app of the project gets. With it the server's own address spends a budget of the app's, 10 times a person's, rather than one shared by all its users. A secret of no project, or of another, answers 401 `unauthorized`. */
+                "Scaffold-App-Secret"?: string;
+                /** @description The IPv4 or IPv6 address of the end user the app's server calls for, which then spends the per-address limits as if they had called. Taken only with `Scaffold-App-Secret`, else it answers 403 `forbidden`; a value that is not one address answers 400 `invalid_request`. */
+                "Scaffold-Client-Ip"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.google_start`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppGoogleStart"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppGoogleStarted"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.google_finish": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Only from the app's own server, never a browser: the `SCAFFOLD_AUTH_SECRET` every server app of the project gets. With it the server's own address spends a budget of the app's, 10 times a person's, rather than one shared by all its users. A secret of no project, or of another, answers 401 `unauthorized`. */
+                "Scaffold-App-Secret"?: string;
+                /** @description The IPv4 or IPv6 address of the end user the app's server calls for, which then spends the per-address limits as if they had called. Taken only with `Scaffold-App-Secret`, else it answers 403 `forbidden`; a value that is not one address answers 400 `invalid_request`. */
+                "Scaffold-Client-Ip"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.google_finish`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppGoogleCallback"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSession"];
                 };
             };
             /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
