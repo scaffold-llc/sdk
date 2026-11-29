@@ -1,15 +1,27 @@
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { AppSession, AppUser } from "../generated/types.js";
 import { AppAuth, type AppAuthOptions, type AuthSnapshot } from "./auth.js";
 import { STYLES_CSS } from "./styles.js";
-import { THEME_CSS } from "./theme.js";
+import { THEME_CSS, themeStyle } from "./theme.js";
 
 /** `system` follows the device. Left out, components follow the page's own `color-scheme`, which is light unless the page sets one. */
 export type Theme = "light" | "dark" | "system";
 
+/** The kit's look in brand terms, as the theme builder on the UI kit docs page writes it. What is left out keeps the kit's own. */
+export interface ThemeOptions {
+  mode?: Theme;
+  /** Buttons, links, focus rings and the featured plan, as `#rrggbb`. The kit derives its shades for light and dark, and dark or white text on it. */
+  accent?: string;
+  /** Fields and buttons round their corners by this many px, cards by one and a half times it. 0 is square. */
+  radius?: number;
+  /** A CSS font list, like `"Inter, sans-serif"`, which your page loads. Left out, the page's own font. */
+  font?: string;
+}
+
 interface Kit {
   auth: AppAuth;
-  theme: Theme | undefined;
+  mode: Theme | undefined;
+  style: CSSProperties | undefined;
   projectId: string;
   baseUrl: string | undefined;
 }
@@ -17,7 +29,8 @@ interface Kit {
 const KitContext = createContext<Kit | null>(null);
 
 export interface ScaffoldProviderProps extends AppAuthOptions {
-  theme?: Theme;
+  /** `light`, `dark` or `system`, or an object that also sets the brand colour, radius and font. */
+  theme?: Theme | ThemeOptions;
   children?: ReactNode;
 }
 
@@ -25,7 +38,9 @@ export interface ScaffoldProviderProps extends AppAuthOptions {
 export function ScaffoldProvider({ projectId, baseUrl, storage, theme, children }: ScaffoldProviderProps) {
   const auth = useMemo(() => new AppAuth({ projectId, baseUrl, storage }), [projectId, baseUrl, storage]);
   useEffect(() => auth.start(), [auth]);
-  const kit = useMemo(() => ({ auth, theme, projectId, baseUrl }), [auth, theme, projectId, baseUrl]);
+  const { mode, accent, radius, font } = typeof theme === "object" ? theme : { mode: theme };
+  const style = useMemo(() => themeStyle({ accent, radius, font }), [accent, radius, font]);
+  const kit = useMemo(() => ({ auth, mode, style, projectId, baseUrl }), [auth, mode, style, projectId, baseUrl]);
   return (
     <KitContext.Provider value={kit}>
       {/* React 19 moves it to the head and keeps one copy; React 18 leaves it here, which works the same. */}
@@ -45,7 +60,8 @@ export function useKit(user: string): Kit {
 
 /** What every component's outermost element carries: the kit's class, then the component's and the app's, and the theme. */
 export function useRoot(component: string, ...classes: (string | undefined)[]) {
-  return { className: ["scaffold-ui", ...classes].filter(Boolean).join(" "), "data-scaffold-theme": useKit(component).theme };
+  const { mode, style } = useKit(component);
+  return { className: ["scaffold-ui", ...classes].filter(Boolean).join(" "), "data-scaffold-theme": mode, style };
 }
 
 function useAppAuth(hook: string): [AppAuth, AuthSnapshot] {

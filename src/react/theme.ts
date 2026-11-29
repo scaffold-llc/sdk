@@ -1,3 +1,6 @@
+import type { CSSProperties } from "react";
+import type { ThemeOptions } from "./provider.js";
+
 /**
  * The kit's design tokens as CSS variables, light and dark in one value each. `:where` gives them no
  * specificity, so any rule of the app's own that sets one wins, on `:root` or on any element.
@@ -69,3 +72,33 @@ export const THEME_CSS = `
   --scaffold-ease: cubic-bezier(0.23, 1, 0.32, 1);
 }
 `;
+
+/** What a `theme` object sets on each component's root: the accent with the shades the kit derives from it, the radii and the font. */
+export function themeStyle({ accent, radius, font }: ThemeOptions): CSSProperties | undefined {
+  const variables: Record<string, string> = {};
+  if (accent !== undefined) {
+    variables["--scaffold-accent"] = accent;
+    variables["--scaffold-accent-ink"] = `light-dark(color-mix(in oklab, ${accent} 88%, black), color-mix(in oklab, ${accent} 55%, white))`;
+    variables["--scaffold-accent-soft"] = `light-dark(color-mix(in oklab, ${accent} 12%, white), color-mix(in oklab, ${accent} 18%, transparent))`;
+    variables["--scaffold-focus-ring"] = `light-dark(${accent}, color-mix(in oklab, ${accent} 80%, white))`;
+    variables["--scaffold-on-accent"] = onAccent(accent);
+  }
+  if (radius !== undefined) {
+    variables["--scaffold-radius-sm"] = `${radius * 0.75}px`;
+    variables["--scaffold-radius-md"] = `${radius}px`;
+    variables["--scaffold-radius-lg"] = `${radius * 1.5}px`;
+  }
+  if (font !== undefined) variables["--scaffold-font"] = font;
+  return Object.keys(variables).length > 0 ? (variables as CSSProperties) : undefined;
+}
+
+/** Dark text on a light accent and white on a dark one, whichever contrasts more (WCAG relative luminance). White for a colour that is not `#rrggbb`. */
+function onAccent(accent: string): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(accent)?.[1];
+  if (hex === undefined) return "#ffffff";
+  const [r, g, b] = [0, 2, 4].map((at) => {
+    const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.179 ? "#18181b" : "#ffffff";
+}

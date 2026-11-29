@@ -302,6 +302,22 @@ test("a role gate shows its children only to a user with the role, and its fallb
   screen.getByText("admins only");
 });
 
+test("a theme object gives each component the brand colour with readable text on it, the radius and the font", async () => {
+  const button = async (accent: string) => {
+    cleanup();
+    render(
+      <ScaffoldProvider projectId={PROJECT} theme={{ mode: "dark", accent, radius: 4, font: "Georgia, serif" }}>
+        <CheckoutButton priceId="price_pro" />
+      </ScaffoldProvider>,
+    );
+    return (await screen.findByRole("button", { name: "Subscribe" })).closest<HTMLElement>(".scaffold-ui")!;
+  };
+  const yellow = await button("#facc15");
+  expect(yellow.dataset.scaffoldTheme).toBe("dark");
+  expect(["--scaffold-accent", "--scaffold-on-accent", "--scaffold-radius-md", "--scaffold-radius-lg", "--scaffold-font"].map((name) => yellow.style.getPropertyValue(name))).toEqual(["#facc15", "#18181b", "4px", "6px", "Georgia, serif"]);
+  expect((await button("#0f766e")).style.getPropertyValue("--scaffold-on-accent")).toBe("#ffffff");
+});
+
 test("the user button shows who is signed in and signs them out", async () => {
   localStorage.setItem(KEY, JSON.stringify(session("mine")));
   page(
