@@ -3570,7 +3570,7 @@ export interface paths {
         /** @description List a workspace's pages, oldest first, without blocks. */
         get: operations["page.list"];
         put?: never;
-        /** @description Create a page in a workspace, or a record's body with record_id. markdown fills it at once, as page.append reads it and of any length. */
+        /** @description Create a page in a workspace, or a record's body with record_id. markdown fills it at once, as page.append reads it and of any length, and copy_of duplicates another page. */
         post: operations["page.create"];
         delete?: never;
         options?: never;
@@ -9801,6 +9801,11 @@ export interface components {
         };
         /** @description The body half of `page.create`'s input. */
         NewPage: {
+            /**
+             * @description Starts the page as a copy of this live page of the workspace, every block of it, titled
+             *     "Copy of" its title unless a title is sent. Whom it mentions is not notified again.
+             */
+            copy_of?: components["schemas"]["PageId"] | null;
             /** @description Reads `markdown` as a file someone imports: a block `page.append` would refuse stays as its Markdown source, a thematic break is left out and a mention of someone outside the workspace stays text, so the file never fails. @default false */
             lenient?: boolean;
             /** @description The content the page starts with, as `page.append` reads Markdown. Empty when omitted. */
