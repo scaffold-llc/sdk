@@ -227,6 +227,27 @@ export default async function Dashboard() {
 - **`proxy`** renews a session a minute before its access token expires, so the page sees the new token in the same request, and sends a signed-out visitor of a `protect` path to `signInPath`, `/sign-in` unless you name another, with the path they asked for as `next`. Parallel requests share one renewal, because a refresh token used twice ends its session. A Server Function is a POST to its page, so check `currentUser()` inside each one. On Next.js 15 the file is `middleware.ts` and its function `middleware`.
 - **Settings** come from the variables every deployed app gets: `SCAFFOLD_PROJECT_ID`, `SCAFFOLD_AUTH_SECRET` and `SCAFFOLD_AUTH_URL`. On your machine pass `{ projectId }`.
 
+## Express and Hono
+
+`requireUser()` protects routes for your app's signed-in users. It lets a request through with a valid access token in `Authorization: Bearer <token>`, as the React kit's `getToken` gives it, and answers anyone else 401 with `{ error: { type, message } }`, the body the React kit's buttons show. It checks the token here, with no call to Scaffold. Pass `{ projectId }` on your machine; a deployed app has `SCAFFOLD_PROJECT_ID`.
+
+```ts
+// Express: the claims are res.locals.user
+import type { AccessTokenClaims } from "@scaffold-llc/sdk";
+import { requireUser } from "@scaffold-llc/sdk/express";
+
+app.get("/api/notes", requireUser(), (req, res) => {
+  const user = res.locals.user as AccessTokenClaims;
+  res.json(notesOf(user.sub));
+});
+
+// Hono: the claims are c.var.user, typed, in Node, Bun, Deno and edge runtimes
+import { requireUser } from "@scaffold-llc/sdk/hono";
+
+const app = new Hono().use("/api/*", requireUser());
+app.get("/api/me", (c) => c.json({ email: c.var.user.email }));
+```
+
 ## Contributing
 
 This repository mirrors `sdk/` of Scaffold's platform repository, where the API is built. `src/generated` comes from the platform's OpenAPI document and command catalog by `npm run generate`, which only runs there, and its CI fails when the committed output is stale. So a change to the API reaches this SDK in the same merge request that makes it.
