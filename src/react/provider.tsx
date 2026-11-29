@@ -94,3 +94,29 @@ export function SignedOut({ children }: { children?: ReactNode }) {
   const { isLoaded, isSignedIn } = useUser();
   return isLoaded && !isSignedIn ? children : null;
 }
+
+/**
+ * Whether the signed-in user has `role`, like `admin`, which the project's owners give with `app_auth.user_roles_set`: `undefined` until the browser knows who is signed in, `false` for a visitor.
+ * A new role reaches the page with the next token, within the hour. It only shapes the page: your server checks the token's `roles`.
+ */
+export function useRole(role: string): boolean | undefined {
+  const { isLoaded, user } = useUser();
+  if (!isLoaded) return undefined;
+  // A session kept from before roles existed has no list.
+  return user?.roles?.includes(role) ?? false;
+}
+
+export interface ProtectProps {
+  /** The role the signed-in user needs. */
+  role: string;
+  /** What anyone else sees, once the browser knows who is signed in. Nothing when left out. */
+  fallback?: ReactNode;
+  children?: ReactNode;
+}
+
+/** Renders its children only for a signed-in user with `role`, and `fallback` for anyone else. */
+export function Protect({ role, fallback = null, children }: ProtectProps) {
+  const allowed = useRole(role);
+  if (allowed === undefined) return null;
+  return allowed ? children : fallback;
+}

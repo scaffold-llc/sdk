@@ -161,6 +161,27 @@ export async function verifyAccessToken(token: string | null | undefined, option
   return { roles: [], ...claims } as unknown as AccessTokenClaims;
 }
 
+/** The options of `requireUser` in `@scaffold-llc/sdk/express` and `/hono`. */
+export interface RequireUserOptions extends VerifyAccessTokenOptions {
+  /** A role the user must have, like `admin`, which the project's owners give with `app_auth.user_roles_set`. A valid token without it gets a 403. */
+  role?: string;
+}
+
+type Refusal = { status: 401 | 403; body: { error: { type: "unauthorized" | "forbidden"; message: string } } };
+
+/** `requireUser`'s check: the claims of a valid token with the role, or the status and body it answers. Keys that cannot be read throw. */
+export async function checkUser(authorization: string | undefined, { role, ...options }: RequireUserOptions): Promise<{ user: AccessTokenClaims } | Refusal> {
+  let user: AccessTokenClaims;
+  try {
+    user = await verifyAccessToken(authorization, options);
+  } catch (error) {
+    if (!(error instanceof SignatureError)) throw error;
+    return { status: 401, body: { error: { type: "unauthorized", message: error.message } } };
+  }
+  if (role === undefined || user.roles.includes(role)) return { user };
+  return { status: 403, body: { error: { type: "forbidden", message: `this needs the ${role} role` } } };
+}
+
 const KEYS_MAX_AGE_MS = 10 * 60_000;
 /** How soon after a read a key id the project does not have may cause another, so forged ids cannot flood it. */
 const KEYS_COOLDOWN_MS = 30_000;

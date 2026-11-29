@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CheckoutButton, CustomerPortalButton, FileUpload, LiveList, PricingTable, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, useChannel, UserButton, UserProfile, type AppSession, type Auth, type RealtimeEvent } from "../src/react/index.js";
+import { CheckoutButton, CustomerPortalButton, FileUpload, LiveList, PricingTable, Protect, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, useChannel, UserButton, UserProfile, type AppSession, type Auth, type RealtimeEvent } from "../src/react/index.js";
 
 const PROJECT = "prj_01jbz6b3d5f7h9k1m3n5q7s9t1";
 const KEY = `scaffold.auth.${PROJECT}`;
@@ -275,6 +275,31 @@ test("a password reset link asks only for the new password", async () => {
   press("Set password and sign in");
   await waitFor(() => expect(screen.queryByRole("heading")).toBeNull());
   expect(sent).toEqual([{ method: "POST", url: `${AUTH}/password-reset`, authorization: null, body: { token: "one-time", password: "another horse battery" } }]);
+});
+
+test("a role gate shows its children only to a user with the role, and its fallback to anyone else once known", async () => {
+  const gates = (
+    <>
+      <Protect role="pro" fallback={<p>upgrade</p>}>
+        <p>pro tools</p>
+      </Protect>
+      <Protect role="admin" fallback={<p>admins only</p>}>
+        <p>admin panel</p>
+      </Protect>
+    </>
+  );
+  const pro = session("pro");
+  localStorage.setItem(KEY, JSON.stringify({ ...pro, user: { ...pro.user, roles: ["pro"] } }));
+  page(gates);
+  await screen.findByText("pro tools");
+  screen.getByText("admins only");
+  expect(screen.queryByText("admin panel")).toBeNull();
+
+  cleanup();
+  localStorage.clear();
+  page(gates);
+  await screen.findByText("upgrade");
+  screen.getByText("admins only");
 });
 
 test("the user button shows who is signed in and signs them out", async () => {
