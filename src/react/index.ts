@@ -6,6 +6,6 @@ export { readable as errorMessage } from "./parts.js";
 export { CheckoutButton, CustomerPortalButton, PricingTable, useStripeRedirect, type CheckoutButtonProps, type CustomerPortalButtonProps, type Plan, type PricingTableProps, type StripeRedirect } from "./payments.js";
 export { ScaffoldProvider, SignedIn, SignedOut, useAuth, useSession, useUser, type Auth, type ScaffoldProviderProps, type SessionState, type Theme, type UserState } from "./provider.js";
 export { SignIn, SignUp, type SignInProps, type SignUpProps } from "./sign_in.js";
-export { FileUpload, type FileUploadProps } from "./upload.js";
+export { FileUpload, useFileUpload, type FileUploadOptions, type FileUploadProps, type FileUploads, type Upload } from "./upload.js";
 export { UserButton, type UserButtonProps } from "./user_button.js";
 export { UserProfile, type UserProfileProps } from "./user_profile.js";

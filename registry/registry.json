@@ -40,6 +40,15 @@
       "files": [{ "path": "pricing-table/pricing-table.tsx", "type": "registry:component", "target": "@components/scaffold/pricing-table.tsx" }]
     },
     {
+      "name": "file-upload",
+      "type": "registry:component",
+      "title": "File upload",
+      "description": "A place to drop or choose files, each sent straight to your project's storage with its progress, a Cancel and a Try again. Your server signs each upload.",
+      "dependencies": ["@scaffold-llc/sdk"],
+      "registryDependencies": ["button", "progress"],
+      "files": [{ "path": "file-upload/file-upload.tsx", "type": "registry:component", "target": "@components/scaffold/file-upload.tsx" }]
+    },
+    {
       "name": "live-list",
       "type": "registry:component",
       "title": "Live list",

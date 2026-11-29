@@ -5,7 +5,7 @@ import { askAppServer, explain } from "./app_server.js";
 import { Button, Notice, TextLink } from "./parts.js";
 import { useAuth, useRoot } from "./provider.js";
 
-export interface FileUploadProps {
+export interface FileUploadOptions {
   /** Your server's route that answers `{ url }`, an upload URL it signed with `storage.upload_sign` for the file in the body: `{ name, content_type, size }`. Defaults to `/api/upload-url`. */
   endpoint?: string;
   /** The file types to take, as a file input's `accept`: `image/*,.pdf`. */
@@ -16,19 +16,35 @@ export interface FileUploadProps {
   maxSize?: number;
   /** Called with each file once Scaffold has stored it. `stored.name` is the name your server gave it. */
   onUpload?: (stored: StoredFile, file: File) => void;
+}
+
+export interface FileUploadProps extends FileUploadOptions {
   /** The words above the button. */
   children?: ReactNode;
   className?: string;
 }
 
-interface Upload {
+/** One file taken for upload. */
+export interface Upload {
   id: number;
   file: File;
   /** How much of it is sent, from 0 to 1. */
   sent: number;
   state: "sending" | "stored" | "failed";
+  /** Why it failed, in words for the person. */
   failure?: string;
-  cancel: AbortController;
+}
+
+export interface FileUploads {
+  /** Each file taken, in the order it came. */
+  uploads: Upload[];
+  /** Why each file of the last choice or drop that was not taken was refused. */
+  refused: string[];
+  /** Takes the files of a file input or a drop, and starts sending each one it accepts. */
+  add: (files: FileList | File[] | null) => void;
+  retry: (upload: Upload) => void;
+  /** Stops sending it and forgets it. */
+  cancel: (upload: Upload) => void;
 }
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -46,19 +62,19 @@ function takes(accept: string | undefined, file: File): boolean {
   });
 }
 
-/** A place to drop or choose files, each stored in your project's storage with its progress shown. Your server signs each upload for the signed-in user, so no token of yours is in the page. */
-export function FileUpload({ endpoint = "/api/upload-url", accept, multiple, maxSize = MAX_BYTES, onUpload, children, className }: FileUploadProps) {
-  const root = useRoot("FileUpload", "scaffold-upload", className);
+/** Files sent to your project's storage, each with its progress, for your own upload UI. Your server signs each upload for the signed-in user, so no token of yours is in the page. */
+export function useFileUpload({ endpoint = "/api/upload-url", accept, multiple, maxSize = MAX_BYTES, onUpload }: FileUploadOptions = {}): FileUploads {
   const { getToken } = useAuth();
-  const input = useRef<HTMLInputElement>(null);
   const lastId = useRef(0);
+  const sending = useRef(new Map<number, AbortController>());
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [refused, setRefused] = useState<string[]>([]);
-  const [over, setOver] = useState(false);
 
   const change = (id: number, changes: Partial<Upload>) => setUploads((all) => all.map((upload) => (upload.id === id ? { ...upload, ...changes } : upload)));
 
-  const send = async ({ id, file, cancel }: Upload) => {
+  const send = async ({ id, file }: Upload) => {
+    const cancel = new AbortController();
+    sending.current.set(id, cancel);
     try {
       const answer = (await askAppServer(endpoint, await getToken(), NOT_STORED, { name: file.name, content_type: file.type, size: file.size })) as { url?: unknown } | null;
       if (typeof answer?.url !== "string") throw new Error(NOT_STORED);
@@ -67,35 +83,48 @@ export function FileUpload({ endpoint = "/api/upload-url", accept, multiple, max
       onUpload?.(stored, file);
     } catch (error) {
       if (!cancel.signal.aborted) change(id, { state: "failed", failure: explain(error, NOT_STORED) });
+    } finally {
+      if (sending.current.get(id) === cancel) sending.current.delete(id);
     }
   };
 
-  const add = (files: FileList | null) => {
+  const add = (files: FileList | File[] | null) => {
     const taken: Upload[] = [];
     const reasons: string[] = [];
     for (const file of Array.from(files ?? []).slice(0, multiple ? undefined : 1)) {
       if (!takes(accept, file)) reasons.push(`${file.name} is not a kind of file this takes.`);
       else if (file.size > maxSize) reasons.push(`${file.name} is larger than ${sizeOf(maxSize)}.`);
-      else taken.push({ id: ++lastId.current, file, sent: 0, state: "sending", cancel: new AbortController() });
+      else taken.push({ id: ++lastId.current, file, sent: 0, state: "sending" });
     }
     setRefused(reasons);
     // Taking one file at a time, the last one chosen replaces any still on its way.
     const replaced = !multiple && taken.length > 0;
-    if (replaced) for (const upload of uploads) upload.cancel.abort();
+    if (replaced) for (const cancel of sending.current.values()) cancel.abort();
     setUploads((all) => (multiple ? [...all, ...taken] : replaced ? taken : all));
     for (const upload of taken) void send(upload);
   };
 
   const retry = (failed: Upload) => {
-    const upload: Upload = { ...failed, sent: 0, state: "sending", failure: undefined, cancel: new AbortController() };
+    const upload: Upload = { ...failed, sent: 0, state: "sending", failure: undefined };
     setUploads((all) => all.map((one) => (one.id === upload.id ? upload : one)));
     void send(upload);
   };
 
   const cancel = (upload: Upload) => {
-    upload.cancel.abort();
+    sending.current.get(upload.id)?.abort();
     setUploads((all) => all.filter((one) => one.id !== upload.id));
   };
+
+  return { uploads, refused, add, retry, cancel };
+}
+
+/** A place to drop or choose files, each stored in your project's storage with its progress shown. Your server signs each upload for the signed-in user, so no token of yours is in the page. */
+export function FileUpload({ children, className, ...options }: FileUploadProps) {
+  const root = useRoot("FileUpload", "scaffold-upload", className);
+  const { uploads, refused, add, retry, cancel } = useFileUpload(options);
+  const { accept, multiple } = options;
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
 
   const drop = (event: DragEvent) => {
     event.preventDefault();
