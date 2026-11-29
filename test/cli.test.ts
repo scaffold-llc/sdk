@@ -139,6 +139,16 @@ test("logs --search and --errors keep the matching lines, and say so when none m
   expect(lines).toEqual(["2026-11-29T01:00:00Z Payment failed: card declined", 'No line holds "timeout" in the last 24h']);
 });
 
+test("logs --follow reads on from each page's next until the log ends, and takes no --json", async () => {
+  answers.push({ lines: [{ at: "2026-11-29T01:00:00Z", text: "listening on 8080", error: false }], next: 7, done: false }, { lines: [], next: 7, done: false }, { lines: [{ at: "2026-11-29T01:00:05Z", text: "exited with 1", error: true }], next: 9, done: true });
+  expect(await run(["logs", "dpl_2", "-f", "--errors"], out)).toBe(0);
+
+  expect(sent.map(({ call }) => call)).toEqual(["GET /v1/deploys/dpl_2/logs?kind=runtime&errors=true", "GET /v1/deploys/dpl_2/logs?kind=runtime&errors=true&after=7", "GET /v1/deploys/dpl_2/logs?kind=runtime&errors=true&after=7"]);
+  expect(lines).toEqual(["2026-11-29T01:00:00Z listening on 8080", "2026-11-29T01:00:05Z exited with 1"]);
+  expect(await run(["logs", "dpl_2", "--follow", "--json"], out)).toBe(2);
+  expect(sent).toHaveLength(3);
+});
+
 test("sql asks the project's database the query and prints its rows as a table, saying when it answers more", async () => {
   answers.push({ project_id: "prj_1", columns: ["id", "email"], rows: [["1", "ada@pinecrest.dev"], ["22", null]], has_more: true });
   expect(await run(["sql", "select id, email from users", "--project", "prj_1"], out)).toBe(0);

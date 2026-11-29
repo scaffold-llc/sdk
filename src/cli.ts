@@ -28,6 +28,7 @@ const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a tok
   --range <range>      logs: only the last 15m, 1h, 24h or 7d
   --search <text>      logs: only the lines that hold this text, ignoring case
   --errors             logs: only the lines marked as an error
+  --follow, -f         logs: keep printing new lines as they come, until Ctrl+C or the log ends
   --restore-database   rollback: put the database back too
   --plain              env set: not a secret, so env.list shows the value
   --no-deploy          env set and unset: leave the change for the next deploy
@@ -42,6 +43,7 @@ const OPTIONS = {
   search: { type: "string" },
   build: { type: "boolean" },
   errors: { type: "boolean" },
+  follow: { type: "boolean", short: "f" },
   "restore-database": { type: "boolean" },
   plain: { type: "boolean" },
   "no-deploy": { type: "boolean" },
@@ -147,9 +149,18 @@ export async function run(args: string[], out: (line: string) => void): Promise<
       if (!deploy_id) throw new TypeError("The project has no deploy yet: run `scaffold deploy`");
       const search = typeof values.search === "string" ? values.search : undefined;
       const errors = values.errors === true ? true : undefined;
-      const page = await scaffold.deploy.logs({ deploy_id, kind: values.build ? "build" : "runtime", range: values.range as "15m" | "1h" | "24h" | "7d" | undefined, search, errors });
+      const follow = values.follow === true;
+      if (follow && json) throw new TypeError("logs --follow prints each line as it comes, so it takes no --json");
+      const kind = values.build ? "build" : "runtime";
+      const range = values.range as "15m" | "1h" | "24h" | "7d" | undefined;
+      let page = await scaffold.deploy.logs({ deploy_id, kind, range, search, errors });
       for (const line of page.lines) say(line.at ? `${line.at} ${line.text}` : line.text);
-      if (page.lines.length === 0 && (search !== undefined || errors)) say(`No ${errors ? "error " : ""}line${search === undefined ? "" : ` holds "${search}"`}${values.range ? ` in the last ${values.range}` : ""}`);
+      while (follow && !page.done) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        page = await scaffold.deploy.logs({ deploy_id, kind, range, search, errors, after: page.next });
+        for (const line of page.lines) say(line.at ? `${line.at} ${line.text}` : line.text);
+      }
+      if (!follow && page.lines.length === 0 && (search !== undefined || errors)) say(`No ${errors ? "error " : ""}line${search === undefined ? "" : ` holds "${search}"`}${values.range ? ` in the last ${values.range}` : ""}`);
       return [page, true];
     },
     async sql() {
