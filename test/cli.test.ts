@@ -175,6 +175,25 @@ test("sql asks the project's database the query and prints its rows as a table, 
   expect(lines).toEqual(["id  email", "--  -----------------", "1   ada@pinecrest.dev", "22  null", "The first 2 rows: the query answers more, so narrow it with WHERE or read on with OFFSET"]);
 });
 
+test("status prints each deploy on the host and the last 24 hours, and exits 1 while an outage goes on", async () => {
+  const project = { id: "prj_1", name: "pinecrest", hostname: "pinecrest.scaffold.host" };
+  const status = { project_id: "prj_1", suspended: false, deploys: [{ deploy_id: "dpl_2", live: true, state: "awake", ready: true, wakes: 3, sleeps: 1, oom_kills: 0 }, { deploy_id: "dpl_1", live: false, state: "asleep", ready: false, wakes: 0, sleeps: 2, oom_kills: 1 }] };
+  const health = { project_id: "prj_1", requests: 1500, requests_day_before: 1200, errors: 1, unavailable: 0, p95_ms: 250, down_secs: 0, hours: [] };
+  answers.push(project, status, health, project, status, { ...health, down_secs: 750, last_outage: { started_at: "2026-11-29T10:50:00Z", down_secs: 750, ongoing: true } });
+  expect(await run(["status", "--project", "prj_1"], out)).toBe(0);
+  expect(await run(["status", "--project", "prj_1"], out)).toBe(1);
+
+  expect(sent.slice(0, 3).map(({ call }) => call)).toEqual(["GET /v1/projects/prj_1", "GET /v1/projects/prj_1/status", "GET /v1/projects/prj_1/health"]);
+  const deploys = ["pinecrest  https://pinecrest.scaffold.host", "Live deploy dpl_2: awake and answering. 3 wakes, 1 sleep, 0 OOM kills", "Deploy dpl_1: asleep until the next visit. 0 wakes, 2 sleeps, 1 OOM kill"];
+  expect(lines).toEqual([
+    ...deploys,
+    "Last 24 hours: 1500 requests, up 25% on the day before. 1 error, 0 unanswered. p95 250 ms. Down 0 s",
+    ...deploys,
+    "Last 24 hours: 1500 requests, up 25% on the day before. 1 error, 0 unanswered. p95 250 ms. Down 12 min",
+    "Down since 2026-11-29T10:50:00Z: no request was answered since. scaffold logs --errors shows why",
+  ]);
+});
+
 test("check prints each launch check with its next command, and exits 1 until none fails", async () => {
   const domains = { name: "domains", status: "failed", detail: "No custom domain points at the app.", command: "domain.add" };
   const signIn = { name: "sign_in", status: "not_set_up", detail: "App auth sends no sign-in email yet.", command: "app_auth.settings_update" };

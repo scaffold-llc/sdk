@@ -10,6 +10,7 @@ const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a tok
 
   scaffold deploy [folder]          Zip the folder, upload it, deploy it and follow the build to its live address
   scaffold deploys                  List the project's deploys, newest first
+  scaffold status                   Show whether the app is up and how its last 24 hours went. Exits 1 while it is down
   scaffold logs [deploy_id]         Print the app's output, or the build's steps with --build
   scaffold rollback <deploy_id>     Put an earlier deploy back live
   scaffold sql "<select>"           Ask the app's database one read-only SELECT and print up to 200 rows
@@ -72,9 +73,11 @@ async function projectOf(named: string | boolean | undefined, folder: string): P
 }
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} kB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
+const duration = (secs: number) => (secs < 60 ? `${secs} s` : secs < 3600 ? `${Math.floor(secs / 60)} min` : `${Math.floor(secs / 3600)} h ${Math.floor((secs % 3600) / 60)} min`);
 
 /**
- * Runs one `scaffold` command, writing each line through `out`. Answers the exit code: 0 when it did what was asked, 1 when Scaffold, the deploy or a launch check failed, 2 when the command line is wrong.
+ * Runs one `scaffold` command, writing each line through `out`. Answers the exit code: 0 when it did what was asked, 1 when Scaffold, the deploy or a launch check failed or the app is down, 2 when the command line is wrong.
  */
 export async function run(args: string[], out: (line: string) => void): Promise<number> {
   const { parseArgs } = await node<NodeUtil>("node:util");
@@ -139,6 +142,30 @@ export async function run(args: string[], out: (line: string) => void): Promise<
       const deploys = await scaffold.deploy.list({ project_id: await projectOf(values.project, ".") });
       for (const deploy of deploys) say(`${deploy.id}  ${deploy.status.padEnd(11)}  ${deploy.created_at}  ${deploy.url}`);
       return [deploys, true];
+    },
+    async status() {
+      const project_id = await projectOf(values.project, ".");
+      const project = await scaffold.project.get({ project_id });
+      const status = await scaffold.project.status_get({ project_id });
+      const health = await scaffold.project.health_get({ project_id });
+      say(`${project.name}  https://${project.hostname}`);
+      if (status.suspended) say("Suspended: the host runs none of its deploys");
+      if (project.maintenance_since) say(`Visitors see the maintenance page, since ${project.maintenance_since}`);
+      if (project.alert_firing_since) say(`An alert fires, since ${project.alert_firing_since}`);
+      for (const deploy of status.deploys) {
+        const state = deploy.state === "awake" ? (deploy.ready ? "awake and answering" : "awake, not accepting connections") : deploy.state === "asleep" ? "asleep until the next visit" : deploy.state;
+        say(`${deploy.live ? "Live deploy" : "Deploy"} ${deploy.deploy_id}: ${state}. ${count(deploy.wakes, "wake")}, ${count(deploy.sleeps, "sleep")}, ${count(deploy.oom_kills, "OOM kill")}${deploy.last_error ? `. ${deploy.last_error}` : ""}`);
+      }
+      const before = health.requests_day_before;
+      const change = before === 0 ? "none the day before" : `${health.requests >= before ? "up" : "down"} ${Math.round((Math.abs(health.requests - before) / before) * 100)}% on the day before`;
+      const p95 = health.p95_ms == null ? "" : `. p95 ${health.p95_ms < 1000 ? `${health.p95_ms} ms` : `${health.p95_ms / 1000} s`}`;
+      say(`Last 24 hours: ${count(health.requests, "request")}, ${change}. ${count(health.errors, "error")}, ${health.unavailable} unanswered${p95}. Down ${duration(health.down_secs)}`);
+      const outage = health.last_outage;
+      if (outage?.ongoing) say(`Down since ${outage.started_at}: no request was answered since. scaffold logs --errors shows why`);
+      else if (outage) say(`Last outage: ${duration(outage.down_secs)} from ${outage.started_at}`);
+      const live = status.deploys.some((deploy) => deploy.live);
+      if (!live) say("No live deploy: run scaffold deploy");
+      return [{ project, status, health }, live && !status.suspended && !outage?.ongoing];
     },
     async check() {
       const answer = await scaffold.project.launch_check({ project_id: await projectOf(values.project, ".") });
