@@ -93,6 +93,25 @@ test("env set sets each var, holding the redeploy until the last", async () => {
   expect(lines).toEqual(["Set STRIPE_KEY", "Set PUBLIC_URL"]);
 });
 
+test("env list shows a secret by name only, and env unset removes each var, holding the redeploy until the last", async () => {
+  answers.push([
+    { name: "DATABASE_URL", secret: true, provided_by: "scaffold" },
+    { name: "STRIPE_KEY", secret: true, provided_by: "you" },
+    { name: "PUBLIC_URL", secret: false, value: "https://a.example", provided_by: "you" },
+  ]);
+  expect(await run(["env", "list", "--project", "prj_1"], out)).toBe(0);
+  expect(await run(["env", "unset", "STRIPE_KEY", "PUBLIC_URL", "--project", "prj_1"], out)).toBe(0);
+
+  expect(sent.map(({ call }) => call)).toEqual(["GET /v1/projects/prj_1/env", "DELETE /v1/projects/prj_1/env/STRIPE_KEY?deploy=false", "DELETE /v1/projects/prj_1/env/PUBLIC_URL"]);
+  expect(lines).toEqual([
+    "DATABASE_URL  secret  set by Scaffold",
+    "STRIPE_KEY    secret",
+    "PUBLIC_URL    =https://a.example",
+    "Removed STRIPE_KEY: set it again with scaffold env set",
+    "Removed PUBLIC_URL: set it again with scaffold env set",
+  ]);
+});
+
 test("logs reads the newest deploy's output, rollback puts a deploy back, and a refusal prints its type and exits 1", async () => {
   answers.push([{ id: "dpl_2" }, { id: "dpl_1" }], { lines: [{ at: "2026-11-29T01:00:00Z", text: "listening on 8080", error: false }], next: 1, done: false });
   expect(await run(["logs", "--project", "prj_1", "--range", "1h"], out)).toBe(0);

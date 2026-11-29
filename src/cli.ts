@@ -14,7 +14,9 @@ const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a tok
   scaffold rollback <deploy_id>    Put an earlier deploy back live
   scaffold sql "<select>"          Ask the app's database one read-only SELECT and print up to 200 rows
   scaffold check                   Run the launch check: what still stands between the app and real users. Exits 1 while a check fails
+  scaffold env list                List the env vars, a secret by name only
   scaffold env set NAME=value ...  Set env vars, redeploying a live app once
+  scaffold env unset NAME ...      Remove env vars for good, redeploying a live app once
   scaffold projects                List the projects the token can see, with their ids
   scaffold skills <assistant>      Write the skills that teach claude, codex, copilot, cursor or devin to deploy, debug and launch here. Needs no token
 
@@ -28,7 +30,7 @@ const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a tok
   --errors             logs: only the lines marked as an error
   --restore-database   rollback: put the database back too
   --plain              env set: not a secret, so env.list shows the value
-  --no-deploy          env set: leave the change for the next deploy
+  --no-deploy          env set and unset: leave the change for the next deploy
   --json               Print the command's answer as JSON and nothing else`;
 
 const OPTIONS = {
@@ -171,15 +173,28 @@ export async function run(args: string[], out: (line: string) => void): Promise<
       return [deploy, true];
     },
     async env() {
-      const pairs = rest.slice(1).map((pair) => [pair.slice(0, Math.max(pair.indexOf("="), 0)), pair.slice(pair.indexOf("=") + 1)] as const);
-      if (rest[0] !== "set" || pairs.length === 0 || pairs.some(([name]) => !name)) throw new TypeError("Set env vars as `scaffold env set NAME=value`, one or several");
+      const [action, ...args] = rest;
+      if (action === "list") {
+        const vars = await scaffold.env.list({ project_id: await projectOf(values.project, ".") });
+        const width = Math.max(0, ...vars.map(({ name }) => name.length));
+        for (const variable of vars) say(`${variable.name.padEnd(width)}  ${variable.secret ? "secret" : `=${variable.value ?? ""}`}${variable.provided_by === "scaffold" ? "  set by Scaffold" : ""}`);
+        return [vars, true];
+      }
+      const pairs = args.map((pair) => [pair.slice(0, Math.max(pair.indexOf("="), 0)), pair.slice(pair.indexOf("=") + 1)] as const);
+      const names = action === "set" ? pairs.map(([name]) => name) : args;
+      if ((action !== "set" && action !== "unset") || names.length === 0 || names.some((name) => !name)) throw new TypeError("Set env vars as `scaffold env set NAME=value` or remove them as `scaffold env unset NAME`, one or several, or list them with `scaffold env list`");
       const project_id = await projectOf(values.project, ".");
       const answers = [];
-      for (const [index, [name, value]] of pairs.entries()) {
+      for (const [index, name] of names.entries()) {
         // Every var but the last waits for the next deploy, so a live app redeploys once.
-        const deploy = index < pairs.length - 1 || values["no-deploy"] === true ? false : undefined;
-        answers.push(await scaffold.env.set({ project_id, name, value, secret: values.plain === true ? false : undefined, deploy }));
-        say(`Set ${name}`);
+        const deploy = index < names.length - 1 || values["no-deploy"] === true ? false : undefined;
+        if (action === "set") {
+          answers.push(await scaffold.env.set({ project_id, name, value: pairs[index]![1], secret: values.plain === true ? false : undefined, deploy }));
+          say(`Set ${name}`);
+        } else {
+          answers.push(await scaffold.env.delete({ project_id, name, deploy }));
+          say(`Removed ${name}: set it again with scaffold env set`);
+        }
       }
       return [answers, true];
     },
