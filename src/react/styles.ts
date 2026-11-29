@@ -54,6 +54,11 @@ export const STYLES_CSS = `
 .scaffold-input::placeholder { color: var(--scaffold-ink-muted); }
 .scaffold-input:focus-visible { outline-offset: -1px; }
 .scaffold-input[data-code] { font-family: var(--scaffold-font-mono); letter-spacing: 0.3em; }
+.scaffold-input[data-multiline] { height: auto; min-height: calc(var(--scaffold-field-height) * 2.5); padding: 8px 12px; line-height: 1.45; resize: vertical; }
+.scaffold-input[aria-invalid="true"] { border-color: var(--scaffold-danger-ink); }
+.scaffold-field-error { color: var(--scaffold-danger-ink); font-size: var(--scaffold-text-xs); }
+/* The field a bot fills and a person never sees: off the page rather than hidden, which bots skip. */
+.scaffold-trap { position: absolute; inset-inline-start: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 .scaffold-button {
   display: inline-flex;

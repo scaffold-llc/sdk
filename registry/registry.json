@@ -65,6 +65,15 @@
       "dependencies": ["@scaffold-llc/sdk"],
       "registryDependencies": ["button"],
       "files": [{ "path": "live-list/live-list.tsx", "type": "registry:component", "target": "@components/scaffold/live-list.tsx" }]
+    },
+    {
+      "name": "site-forms",
+      "type": "registry:component",
+      "title": "Waitlist and contact forms",
+      "description": "A waitlist form (email, optional name) and a contact form (email and message) that post to the project's form address, with sending, sent, invalid and failed states. Submissions show on the project's Forms tab, with no server code.",
+      "dependencies": ["@scaffold-llc/sdk"],
+      "registryDependencies": ["button", "card", "input", "label", "textarea"],
+      "files": [{ "path": "site-forms/site-forms.tsx", "type": "registry:component", "target": "@components/scaffold/site-forms.tsx" }]
     }
   ]
 }

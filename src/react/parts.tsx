@@ -1,4 +1,4 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { ScaffoldError } from "../client.js";
 
 interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> {
@@ -27,26 +27,40 @@ export function TextLink({ href, children, ...button }: { href?: string; disable
   );
 }
 
-interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "id"> {
+type FieldProps = {
   label: string;
   hint?: string;
-}
+  /** What is wrong with the value, shown under it and read out with it. */
+  error?: string;
+} & (({ multiline?: false } & Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "id">) | ({ multiline: true } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "className" | "id">));
 
-export function Field({ label, hint, ...input }: FieldProps) {
+/** A labelled input, or with `multiline` a box for a few lines, like a message. */
+export function Field({ label, hint, error, ...control }: FieldProps) {
   const id = useId();
+  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+  const shared = { id, className: "scaffold-input", "aria-describedby": described, "aria-invalid": error ? true : undefined };
   return (
     <div className="scaffold-field">
       <label className="scaffold-label" htmlFor={id}>
         {label}
       </label>
-      <input {...input} id={id} className="scaffold-input" aria-describedby={hint ? `${id}-hint` : undefined} />
+      {control.multiline ? <textarea rows={5} {...withoutVariant(control)} {...shared} data-multiline="" /> : <input {...withoutVariant(control)} {...shared} />}
       {hint && (
         <span className="scaffold-hint" id={`${id}-hint`}>
           {hint}
         </span>
       )}
+      {error && (
+        <span className="scaffold-field-error" id={`${id}-error`}>
+          {error}
+        </span>
+      )}
     </div>
   );
+}
+
+function withoutVariant<Control extends { multiline?: boolean }>({ multiline: _variant, ...control }: Control): Omit<Control, "multiline"> {
+  return control;
 }
 
 export function Notice({ tone, children }: { tone: "danger" | "success"; children: ReactNode }) {

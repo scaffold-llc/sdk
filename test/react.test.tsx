@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CheckoutButton, ConfirmDialog, CustomerPortalButton, FileUpload, LiveList, PlanGate, PricingTable, Protect, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, Toaster, useAuth, useChannel, UserButton, UserProfile, useToast, type AppSession, type Auth, type RealtimeEvent, type ToastApi } from "../src/react/index.js";
+import { CheckoutButton, ConfirmDialog, ContactForm, CustomerPortalButton, FileUpload, LiveList, PlanGate, PricingTable, Protect, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, Toaster, useAuth, useChannel, UserButton, UserProfile, useToast, WaitlistForm, type AppSession, type Auth, type RealtimeEvent, type ToastApi } from "../src/react/index.js";
 
 const PROJECT = "prj_01jbz6b3d5f7h9k1m3n5q7s9t1";
 const KEY = `scaffold.auth.${PROJECT}`;
@@ -817,4 +817,55 @@ test("a channel whose token renewal found no connection is followed once there i
   const message: RealtimeEvent = { type: "message", channel: "orders", data: { id: 42 } };
   publish(message);
   await vi.waitFor(() => expect(got).toEqual([message]));
+});
+
+const FORMS = `https://scaffold.llc/v1/projects/${PROJECT}/forms`;
+/** What a field's error and hint say, as a screen reader reads them with it. */
+const describedBy = (field: HTMLElement) =>
+  (field.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent)
+    .join(" ");
+
+test("a waitlist sign-up goes to the project's form address with no token, and says the person is on the list", async () => {
+  const onSent = vi.fn();
+  page(<WaitlistForm askName onSent={onSent} />);
+  let answer = (_answer: Response) => {};
+  answers.push(new Promise<Response>((resolve) => (answer = resolve)) as unknown as Response);
+  fill("Name", "Ada");
+  fill("Email", " ada@pinecrest.example ");
+  press("Join");
+  expect((screen.getByRole("button", { name: "Sending..." }) as HTMLButtonElement).disabled).toBe(true);
+  answer(json({ submission_id: "fsb_01jbz6e6g8j0k2m4n6p8r0s2t4" }));
+  expect((await screen.findByRole("status")).textContent).toBe("Thanks, you are on the list.");
+  expect(sent).toEqual([{ method: "POST", url: `${FORMS}/waitlist`, authorization: null, body: { fields: { name: "Ada", email: "ada@pinecrest.example" } } }]);
+  expect(onSent).toHaveBeenCalledWith({ submission_id: "fsb_01jbz6e6g8j0k2m4n6p8r0s2t4" });
+});
+
+test("the contact form names what is wrong on the field, focused, and sends nothing until it is right", async () => {
+  page(<ContactForm />);
+  fill("Email", "ada.pinecrest.example");
+  press("Send message");
+  const email = screen.getByLabelText("Email");
+  expect([email.getAttribute("aria-invalid"), describedBy(email), document.activeElement]).toEqual(["true", "Enter an email like you@example.com.", email]);
+  expect(describedBy(screen.getByLabelText("Message"))).toBe("Write your message.");
+  expect(sent).toEqual([]);
+  fill("Email", "ada@pinecrest.example");
+  fill("Message", "Do you ship to Lisbon?");
+  press("Send message");
+  expect((await screen.findByRole("status")).textContent).toBe("Thanks, your message is on its way.");
+  expect(sent.map(({ url, body }) => [url, body])).toEqual([[`${FORMS}/contact`, { fields: { email: "ada@pinecrest.example", message: "Do you ship to Lisbon?" } }]]);
+});
+
+test("a submission Scaffold refuses says why in its words, keeps what was typed and sends again", async () => {
+  page(<WaitlistForm />);
+  answers.push(json({ error: { type: "rate_limited", message: "rate_limited: This form has taken every submission its plan allows this month" } }, 429));
+  fill("Email", "ada@pinecrest.example");
+  press("Join");
+  expect((await screen.findByRole("alert")).textContent).toBe("This form has taken every submission its plan allows this month.");
+  expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("ada@pinecrest.example");
+  press("Join");
+  await screen.findByRole("status");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(sent).toHaveLength(2);
 });

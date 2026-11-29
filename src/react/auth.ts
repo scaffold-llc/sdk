@@ -1,5 +1,5 @@
 import { ScaffoldError } from "../client.js";
-import type { AppEmailPurpose, AppEmailQueued, AppSession, AppSessionId, AppSessionInfo, AppUser } from "../generated/types.js";
+import type { AppEmailPurpose, AppEmailQueued, AppSession, AppSessionId, AppSessionInfo, AppUser, FormSubmitted } from "../generated/types.js";
 import { appUserCall, type AppUserCommand, type AppUserInput } from "./request.js";
 
 /** Where the session is kept between visits. `localStorage` has this shape. */
@@ -184,6 +184,9 @@ export class AppAuth {
     if (!session) return null;
     return (fresh(session) ? session : await this.#refresh())?.access_token ?? null;
   };
+
+  /** Keeps what a visitor filled in to one of the project's site forms, like `waitlist`. Anyone may send one, signed in or not. */
+  readonly formSubmit = (input: Fields<"form.submit">): Promise<FormSubmitted> => this.#call("form.submit", input);
 
   #call<Command extends AppUserCommand>(command: Command, fields: Fields<Command>, accessToken?: string) {
     return appUserCall(this.#baseUrl, command, { ...fields, project_id: this.#projectId } as unknown as AppUserInput<Command>, accessToken);
