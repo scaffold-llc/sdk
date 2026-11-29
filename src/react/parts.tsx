@@ -2,7 +2,7 @@ import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactN
 import { ScaffoldError } from "../client.js";
 
 interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> {
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "danger";
   /** As wide as what holds it. */
   block?: boolean;
 }

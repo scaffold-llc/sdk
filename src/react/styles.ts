@@ -72,16 +72,21 @@ export const STYLES_CSS = `
 .scaffold-button:disabled { cursor: not-allowed; opacity: 0.5; }
 .scaffold-button[data-variant="primary"] { background: var(--scaffold-accent); color: var(--scaffold-on-accent); }
 .scaffold-button[data-variant="secondary"] { border-color: var(--scaffold-line-strong); background: var(--scaffold-surface-control); color: var(--scaffold-ink); }
+.scaffold-button[data-variant="danger"] { background: var(--scaffold-danger-ink); color: var(--scaffold-surface-card); }
 .scaffold-button[data-block] { width: 100%; }
 @media (hover: hover) {
   .scaffold-button[data-variant="primary"]:hover:not(:disabled) { background: color-mix(in srgb, var(--scaffold-accent) 88%, black); }
   .scaffold-button[data-variant="secondary"]:hover:not(:disabled) { background: var(--scaffold-surface-control-hover); }
+  .scaffold-button[data-variant="danger"]:hover:not(:disabled) { background: color-mix(in srgb, var(--scaffold-danger-ink) 88%, black); }
+  .scaffold-toast-close:hover { background: var(--scaffold-surface-hover); color: var(--scaffold-ink); }
   .scaffold-link:hover:not(:disabled) { text-decoration: underline; }
   .scaffold-menu-item:hover { background: var(--scaffold-surface-hover); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .scaffold-button, .scaffold-menu-item { transition: background-color var(--scaffold-duration) var(--scaffold-ease); }
+  .scaffold-toast, .scaffold-dialog[open] { animation: scaffold-rise 200ms var(--scaffold-ease); }
 }
+@keyframes scaffold-rise { from { opacity: 0; transform: translateY(6px); } }
 
 .scaffold-link {
   margin: 0;
@@ -242,4 +247,54 @@ export const STYLES_CSS = `
   cursor: pointer;
 }
 .scaffold-menu-item:focus-visible { outline-offset: -2px; }
+
+.scaffold-toaster { position: fixed; inset-block-end: var(--scaffold-space-4); inset-inline-end: var(--scaffold-space-4); z-index: 1000; width: min(360px, calc(100vw - 2 * var(--scaffold-space-4))); pointer-events: none; }
+.scaffold-toaster[data-position^="top"] { inset-block: var(--scaffold-space-4) auto; }
+.scaffold-toaster[data-position$="center"] { inset-inline: 0; margin-inline: auto; }
+.scaffold-toasts { display: flex; flex-direction: column; gap: var(--scaffold-space-2); margin: 0; padding: 0; list-style: none; }
+.scaffold-toaster[data-position^="top"] .scaffold-toasts { flex-direction: column-reverse; }
+.scaffold-toast {
+  display: flex;
+  align-items: center;
+  gap: var(--scaffold-space-3);
+  padding: 10px 8px 10px var(--scaffold-space-4);
+  border-radius: var(--scaffold-radius-lg);
+  background: var(--scaffold-surface-raised);
+  box-shadow: var(--scaffold-shadow-pop);
+  font-size: var(--scaffold-text-sm);
+  pointer-events: auto;
+}
+.scaffold-toast[data-tone]::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: var(--scaffold-radius-pill); }
+.scaffold-toast[data-tone="success"]::before { background: var(--scaffold-success); }
+.scaffold-toast[data-tone="danger"]::before { background: var(--scaffold-danger); }
+.scaffold-toast-message { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.scaffold-toast-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--scaffold-radius-md);
+  background: none;
+  color: var(--scaffold-ink-muted);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.scaffold-dialog {
+  width: min(420px, calc(100vw - 2 * var(--scaffold-space-4)));
+  padding: var(--scaffold-space-6);
+  border: 1px solid var(--scaffold-line);
+  border-radius: var(--scaffold-radius-lg);
+  background: var(--scaffold-surface-raised);
+  box-shadow: var(--scaffold-shadow-pop);
+}
+.scaffold-dialog[open] { display: grid; gap: var(--scaffold-space-3); }
+.scaffold-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.scaffold-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--scaffold-space-2); margin-top: var(--scaffold-space-2); }
 `;

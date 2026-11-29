@@ -1,4 +1,5 @@
 export { ScaffoldError } from "../client.js";
+export { ConfirmDialog, type ConfirmDialogProps } from "./confirm_dialog.js";
 export type { AppEmailPurpose, AppSession, AppSessionId, AppSessionInfo, AppUser, RealtimeEvent, StoredFile } from "../generated/types.js";
 export type { AppAuthOptions, AuthSnapshot, SessionStorage } from "./auth.js";
 export { LiveList, useChannel, useLive, type Live, type LiveListProps, type LiveOptions } from "./live.js";
@@ -6,6 +7,8 @@ export { readable as errorMessage } from "./parts.js";
 export { CheckoutButton, CustomerPortalButton, PlanGate, PricingTable, useStripeRedirect, useSubscription, type CheckoutButtonProps, type CustomerPortalButtonProps, type Plan, type PlanGateProps, type PricingTableProps, type StripeRedirect, type Subscription, type SubscriptionOptions, type SubscriptionState } from "./payments.js";
 export { Protect, ScaffoldProvider, SignedIn, SignedOut, useAuth, useRole, useSession, useUser, type Auth, type ProtectProps, type ScaffoldProviderProps, type SessionState, type Theme, type ThemeOptions, type UserState } from "./provider.js";
 export { SignIn, SignUp, type SignInProps, type SignUpProps } from "./sign_in.js";
+export { Toaster, useToast, type ToastApi, type ToasterProps } from "./toast.js";
+export type { ToastOptions } from "./toasts.js";
 export { FileUpload, useFileUpload, type FileUploadOptions, type FileUploadProps, type FileUploads, type Upload } from "./upload.js";
 export { UserButton, type UserButtonProps } from "./user_button.js";
 export { UserProfile, type UserProfileProps } from "./user_profile.js";

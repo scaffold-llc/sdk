@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { AppSession, AppUser } from "../generated/types.js";
 import { AppAuth, type AppAuthOptions, type AuthSnapshot } from "./auth.js";
 import { STYLES_CSS } from "./styles.js";
 import { THEME_CSS, themeStyle } from "./theme.js";
+import { createToasts, type Toasts } from "./toasts.js";
 
 /** `system` follows the device. Left out, components follow the page's own `color-scheme`, which is light unless the page sets one. */
 export type Theme = "light" | "dark" | "system";
@@ -22,6 +23,7 @@ interface Kit {
   auth: AppAuth;
   mode: Theme | undefined;
   style: CSSProperties | undefined;
+  toasts: Toasts;
   projectId: string;
   baseUrl: string | undefined;
 }
@@ -40,7 +42,8 @@ export function ScaffoldProvider({ projectId, baseUrl, storage, theme, children 
   useEffect(() => auth.start(), [auth]);
   const { mode, accent, radius, font } = typeof theme === "object" ? theme : { mode: theme };
   const style = useMemo(() => themeStyle({ accent, radius, font }), [accent, radius, font]);
-  const kit = useMemo(() => ({ auth, mode, style, projectId, baseUrl }), [auth, mode, style, projectId, baseUrl]);
+  const [toasts] = useState(createToasts);
+  const kit = useMemo(() => ({ auth, mode, style, toasts, projectId, baseUrl }), [auth, mode, style, toasts, projectId, baseUrl]);
   return (
     <KitContext.Provider value={kit}>
       {/* React 19 moves it to the head and keeps one copy; React 18 leaves it here, which works the same. */}

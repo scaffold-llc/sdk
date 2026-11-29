@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CheckoutButton, CustomerPortalButton, FileUpload, LiveList, PlanGate, PricingTable, Protect, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, useChannel, UserButton, UserProfile, type AppSession, type Auth, type RealtimeEvent } from "../src/react/index.js";
+import { CheckoutButton, ConfirmDialog, CustomerPortalButton, FileUpload, LiveList, PlanGate, PricingTable, Protect, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, Toaster, useAuth, useChannel, UserButton, UserProfile, useToast, type AppSession, type Auth, type RealtimeEvent, type ToastApi } from "../src/react/index.js";
 
 const PROJECT = "prj_01jbz6b3d5f7h9k1m3n5q7s9t1";
 const KEY = `scaffold.auth.${PROJECT}`;
@@ -316,6 +316,80 @@ test("a theme object gives each component the brand colour with readable text on
   expect(yellow.dataset.scaffoldTheme).toBe("dark");
   expect(["--scaffold-accent", "--scaffold-on-accent", "--scaffold-radius-md", "--scaffold-radius-lg", "--scaffold-font"].map((name) => yellow.style.getPropertyValue(name))).toEqual(["#facc15", "#18181b", "4px", "6px", "Georgia, serif"]);
   expect((await button("#0f766e")).style.getPropertyValue("--scaffold-on-accent")).toBe("#ffffff");
+});
+
+test("a toast stays its time, longer while the pointer is on it, and closes on its action or Dismiss", () => {
+  vi.useFakeTimers();
+  let toasts!: ToastApi;
+  function Notes() {
+    toasts = useToast();
+    return null;
+  }
+  page(
+    <>
+      <Notes />
+      <Toaster />
+    </>,
+  );
+  act(() => void toasts.toast("Saved"));
+  act(() => vi.advanceTimersByTime(4000));
+  const region = screen.getByRole("region", { name: "Notifications" });
+  fireEvent.pointerEnter(region);
+  act(() => vi.advanceTimersByTime(10_000));
+  expect(screen.queryByText("Saved")).not.toBeNull();
+  fireEvent.pointerLeave(region);
+  act(() => vi.advanceTimersByTime(5000));
+  expect(screen.queryByText("Saved")).toBeNull();
+
+  const undo = vi.fn();
+  act(() => void toasts.toast("Could not save", { tone: "danger" }));
+  act(() => void toasts.toast("Note deleted", { action: { label: "Undo", onClick: undo } }));
+  expect(screen.getByRole("alert").textContent).toContain("Could not save");
+  press("Undo");
+  expect(undo).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("Note deleted")).toBeNull();
+  press("Dismiss");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a confirm dialog asks first, says why its action failed and stays, and closes once it succeeds", async () => {
+  // jsdom has no modal dialogs: these stand in for the browser's.
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+  };
+  const remove = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
+  function Note() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>Delete note</button>
+        <ConfirmDialog open={open} onOpenChange={setOpen} title="Delete this note?" confirmLabel="Delete" danger onConfirm={remove} />
+      </>
+    );
+  }
+  try {
+    page(<Note />);
+    press("Delete note");
+    const dialog = screen.getByRole("dialog", { name: "Delete this note?" }) as HTMLDialogElement;
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(dialog.open).toBe(false);
+    expect(remove).not.toHaveBeenCalled();
+
+    press("Delete note");
+    press("Delete");
+    expect((await screen.findByRole("alert")).textContent).toBe("Something went wrong. Try again.");
+    expect(dialog.open).toBe(true);
+    press("Delete");
+    await waitFor(() => expect(dialog.open).toBe(false));
+    expect(remove).toHaveBeenCalledTimes(2);
+  } finally {
+    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).showModal;
+    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).close;
+  }
 });
 
 test("the user button shows who is signed in and signs them out", async () => {
