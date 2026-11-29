@@ -6183,6 +6183,8 @@ export interface components {
             name: string;
             project_id: components["schemas"]["ProjectId"];
             slug: string;
+            /** @description Set while Scaffold has it suspended, which `project.unsuspend` ends. */
+            suspension?: components["schemas"]["ProjectSuspension"] | null;
         };
         /** @description Why an admin deletes an account. A code only. */
         AdminDeletionReason: "asked" | "terms_ended";
