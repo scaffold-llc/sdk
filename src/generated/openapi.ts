@@ -1358,7 +1358,7 @@ export interface paths {
         /** @description List a workspace's projects, leaving out deleted ones. */
         get: operations["project.list"];
         put?: never;
-        /** @description Create a project in a workspace. Refused while a deleted one with the slug can be restored, unless ignore_restorable. A Free workspace holds 2 projects; server templates need the Paid plan. The static, go, rust, python, saas, jobs, chat and blog templates start with a small working app as the project's first upload, so deploy.create puts it live with nothing uploaded: a page showing the project's name, a JSON API on the app's database behind sign-in, a web app with accounts, roles and an account page, cron runs and webhooks checked and handled once, a chat with a model that answers on the project's own Anthropic key, or a blog with Markdown posts and an RSS feed. */
+        /** @description Create a project in a workspace. Refused while a deleted one with the slug can be restored, unless ignore_restorable. A Free workspace holds 2 projects; server templates need the Paid plan. The static, go, rust, python, saas, jobs, chat, blog and subscriptions templates start with a small working app as the project's first upload, so deploy.create puts it live with nothing uploaded: a page showing the project's name, a JSON API on the app's database behind sign-in, a web app with accounts, roles and an account page, cron runs and webhooks checked and handled once, a chat with a model that answers on the project's own Anthropic key, a blog with Markdown posts and an RSS feed, or that web app selling monthly plans through Stripe Checkout. */
         post: operations["project.create"];
         delete?: never;
         options?: never;
@@ -10853,7 +10853,7 @@ export interface components {
             suspended_at: string;
         };
         /** @enum {string} */
-        ProjectTemplate: "node" | "python" | "go" | "rust" | "static" | "booking" | "saas" | "jobs" | "chat" | "blog" | "empty";
+        ProjectTemplate: "node" | "python" | "go" | "rust" | "static" | "booking" | "saas" | "jobs" | "chat" | "blog" | "subscriptions" | "empty";
         ProjectUsage: {
             /**
              * Format: uint64
