@@ -8,17 +8,21 @@ interface NodeUtil {
 
 const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a token from Settings, then Apps and tokens.
 
-  scaffold deploy [folder]         Zip the folder, upload it, deploy it and follow the build to its live address
-  scaffold deploys                 List the project's deploys, newest first
-  scaffold logs [deploy_id]        Print the app's output, or the build's steps with --build
-  scaffold rollback <deploy_id>    Put an earlier deploy back live
-  scaffold sql "<select>"          Ask the app's database one read-only SELECT and print up to 200 rows
-  scaffold check                   Run the launch check: what still stands between the app and real users. Exits 1 while a check fails
-  scaffold env list                List the env vars, a secret by name only
-  scaffold env set NAME=value ...  Set env vars, redeploying a live app once
-  scaffold env unset NAME ...      Remove env vars for good, redeploying a live app once
-  scaffold projects                List the projects the token can see, with their ids
-  scaffold skills <assistant>      Write the skills that teach claude, codex, copilot, cursor or devin to deploy, debug and launch here. Needs no token
+  scaffold deploy [folder]          Zip the folder, upload it, deploy it and follow the build to its live address
+  scaffold deploys                  List the project's deploys, newest first
+  scaffold logs [deploy_id]         Print the app's output, or the build's steps with --build
+  scaffold rollback <deploy_id>     Put an earlier deploy back live
+  scaffold sql "<select>"           Ask the app's database one read-only SELECT and print up to 200 rows
+  scaffold check                    Run the launch check: what still stands between the app and real users. Exits 1 while a check fails
+  scaffold env list                 List the env vars, a secret by name only
+  scaffold env set NAME=value ...   Set env vars, redeploying a live app once
+  scaffold env unset NAME ...       Remove env vars for good, redeploying a live app once
+  scaffold domains                  List the app's custom domains, with where each stands
+  scaffold domains add <domain>     Add a custom domain and print the DNS records to set
+  scaffold domains check <domain>   Check its DNS now. Exits 1 until it is verified
+  scaffold domains remove <domain>  Stop serving the app there
+  scaffold projects                 List the projects the token can see, with their ids
+  scaffold skills <assistant>       Write the skills that teach claude, codex, copilot, cursor or devin to deploy, debug and launch here. Needs no token
 
   --project <id>       The project. deploy remembers it in the folder's .scaffold/project.json for later commands there
   --new <name>         deploy: make a project with this name first, in place of --project
@@ -208,6 +212,33 @@ export async function run(args: string[], out: (line: string) => void): Promise<
         }
       }
       return [answers, true];
+    },
+    async domains() {
+      const [action, name] = rest;
+      const project_id = await projectOf(values.project, ".");
+      if (action === undefined) {
+        const domains = await scaffold.domain.list({ project_id });
+        for (const domain of domains) say(`${domain.status.padEnd(8)}  ${domain.domain}${domain.problem ? `  ${domain.problem}` : ""}`);
+        if (domains.length === 0) say("No custom domain yet: add one with scaffold domains add <domain>");
+        return [domains, true];
+      }
+      if (!["add", "check", "remove"].includes(action) || !name) throw new TypeError("Add a custom domain as `scaffold domains add shop.example.com`, then check or remove it the same way. `scaffold domains` lists them");
+      if (action === "add") {
+        const domain = await scaffold.domain.add({ project_id, domain: name });
+        say(`Added ${domain.domain}. Set these DNS records where its DNS is hosted, then run scaffold domains check ${domain.domain}`);
+        for (const record of domain.records) say(`  ${record.type.padEnd(5)}  ${record.name}  ${record.value}`);
+        return [domain, true];
+      }
+      const found = (await scaffold.domain.list({ project_id })).find(({ domain }) => domain === name.toLowerCase());
+      if (!found) throw new TypeError(`The project has no custom domain ${name}: scaffold domains lists them`);
+      if (action === "remove") {
+        const removed = await scaffold.domain.remove({ domain_id: found.id });
+        say(`Removed ${found.domain}: the app no longer answers there`);
+        return [removed, true];
+      }
+      const domain = await scaffold.domain.check({ domain_id: found.id });
+      say(domain.status === "verified" ? `${domain.domain} is verified and serves the live deploy` : `${domain.domain} is ${domain.status}: ${domain.problem ?? "its DNS records are not found yet"}`);
+      return [domain, domain.status === "verified"];
     },
     async projects() {
       const projects = [];

@@ -149,6 +149,24 @@ test("logs --follow reads on from each page's next until the log ends, and takes
   expect(sent).toHaveLength(3);
 });
 
+test("domains add prints the DNS records to set, and domains check finds the domain by name and exits 1 until it is verified", async () => {
+  const waiting = { id: "dom_1", domain: "shop.example.com", status: "waiting", problem: "No TXT record at _scaffold.shop yet: set it to sc-verify-1.", records: [{ type: "CNAME", name: "shop", value: "pinecrest.scaffold.host" }, { type: "TXT", name: "_scaffold.shop", value: "sc-verify-1" }] };
+  answers.push(waiting, [waiting], waiting, [waiting], { ...waiting, status: "verified", problem: null });
+  expect(await run(["domains", "add", "shop.example.com", "--project", "prj_1"], out)).toBe(0);
+  expect(await run(["domains", "check", "Shop.example.com", "--project", "prj_1"], out)).toBe(1);
+  expect(await run(["domains", "check", "shop.example.com", "--project", "prj_1"], out)).toBe(0);
+
+  expect(sent.map(({ call }) => call)).toEqual(["POST /v1/projects/prj_1/domains", "GET /v1/projects/prj_1/domains", "POST /v1/domains/dom_1/check", "GET /v1/projects/prj_1/domains", "POST /v1/domains/dom_1/check"]);
+  expect(sent[0]!.body).toEqual({ domain: "shop.example.com" });
+  expect(lines).toEqual([
+    "Added shop.example.com. Set these DNS records where its DNS is hosted, then run scaffold domains check shop.example.com",
+    "  CNAME  shop  pinecrest.scaffold.host",
+    "  TXT    _scaffold.shop  sc-verify-1",
+    "shop.example.com is waiting: No TXT record at _scaffold.shop yet: set it to sc-verify-1.",
+    "shop.example.com is verified and serves the live deploy",
+  ]);
+});
+
 test("sql asks the project's database the query and prints its rows as a table, saying when it answers more", async () => {
   answers.push({ project_id: "prj_1", columns: ["id", "email"], rows: [["1", "ada@pinecrest.dev"], ["22", null]], has_more: true });
   expect(await run(["sql", "select id, email from users", "--project", "prj_1"], out)).toBe(0);
