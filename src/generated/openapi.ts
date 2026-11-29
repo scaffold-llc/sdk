@@ -708,7 +708,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Admin only: find up to 20 people by part of their name or email, and up to 20 workspaces by part of their name or slug, or either by its id. Records that this admin looked and how many it found, never what was searched. */
+        /** @description Admin only: find up to 20 people by part of their name or email, up to 20 workspaces by part of their name or slug, and up to 20 apps by part of their name or slug or by the address an abuse report names, or any of them by its id. Records that this admin looked and whom it showed, never what was searched. */
         post: operations["admin.find"];
         delete?: never;
         options?: never;
@@ -6224,16 +6224,22 @@ export interface components {
             status: components["schemas"]["DeployStatus"];
         };
         AdminFindInput: {
-            /**
-             * @description Part of a person's name or email or of a workspace's name or slug, in any case, or a
-             *     person's or workspace's id.
-             */
+            /** @description Part of a person's name or email or of a workspace's or app's name or slug, in any case, a person's, workspace's or app's id, or an app's address: a URL or host on Scaffold's app domain, a deploy's own host, or a custom domain the app holds. */
             query: string;
         };
-        /** @description Up to 20 people and 20 workspaces, each by name. */
+        /** @description Up to 20 people, 20 workspaces and 20 apps, each by name. */
         AdminFound: {
+            apps: components["schemas"]["AdminFoundApp"][];
             people: components["schemas"]["AdminFoundPerson"][];
             workspaces: components["schemas"]["AdminFoundWorkspace"][];
+        };
+        /** @description An app not deleted, with the workspace that holds it, which admin.workspace_get opens. */
+        AdminFoundApp: {
+            name: string;
+            project_id: components["schemas"]["ProjectId"];
+            slug: string;
+            workspace_id: components["schemas"]["WorkspaceId"];
+            workspace_name: string;
         };
         AdminFoundMembership: {
             name: string;

@@ -23,6 +23,7 @@ export type AdminDeletionStarted = components["schemas"]["AdminDeletionStarted"]
 export type AdminDeploy = components["schemas"]["AdminDeploy"];
 export type AdminFindInput = components["schemas"]["AdminFindInput"];
 export type AdminFound = components["schemas"]["AdminFound"];
+export type AdminFoundApp = components["schemas"]["AdminFoundApp"];
 export type AdminFoundMembership = components["schemas"]["AdminFoundMembership"];
 export type AdminFoundPerson = components["schemas"]["AdminFoundPerson"];
 export type AdminFoundWorkspace = components["schemas"]["AdminFoundWorkspace"];
