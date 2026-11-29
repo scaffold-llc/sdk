@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, UserButton, type AppSession, type Auth } from "../src/react/index.js";
+import { CheckoutButton, CustomerPortalButton, PricingTable, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, UserButton, type AppSession, type Auth } from "../src/react/index.js";
 
 const PROJECT = "prj_01jbz6b3d5f7h9k1m3n5q7s9t1";
 const KEY = `scaffold.auth.${PROJECT}`;
@@ -279,4 +279,67 @@ test("the user button shows who is signed in and signs them out", async () => {
   await screen.findByText("signed out");
   expect(sent).toEqual([{ method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: undefined }]);
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("the checkout button asks the app's server for the price's page as the user, and goes there", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  page(<CheckoutButton priceId="price_pro" />);
+  answers.push(json({ url: "/#stripe-checkout" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Subscribe" }));
+  await waitFor(() => expect(window.location.hash).toBe("#stripe-checkout"));
+  expect(sent).toEqual([{ method: "POST", url: "/api/checkout", authorization: "Bearer mine", body: { price_id: "price_pro" } }]);
+});
+
+test("the checkout button sends a signed-out visitor to sign in instead", async () => {
+  page(<CheckoutButton priceId="price_pro" signInUrl="/#sign-in" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Subscribe" }));
+  await waitFor(() => expect(window.location.hash).toBe("#sign-in"));
+  expect(sent).toEqual([]);
+});
+
+test("a checkout the app's server refuses says why and can be tried again", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  page(<CheckoutButton priceId="price_gone" />);
+  answers.push(json({ error: { message: "That plan is no longer sold." } }, 400));
+  fireEvent.click(await screen.findByRole("button", { name: "Subscribe" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("That plan is no longer sold.");
+  expect(screen.getByRole("button", { name: "Subscribe" })).toHaveProperty("disabled", false);
+  expect(window.location.hash).toBe("");
+});
+
+test("an answer that is no web address is not followed", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  page(<CheckoutButton priceId="price_pro" />);
+  answers.push(json({ url: "javascript:document.title='run'" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Subscribe" }));
+  await screen.findByRole("alert");
+  expect(document.title).not.toBe("run");
+});
+
+test("the billing portal button asks the app's server for the user's portal", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  page(<CustomerPortalButton />);
+  answers.push(json({ url: "/#stripe-portal" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Manage billing" }));
+  await waitFor(() => expect(window.location.hash).toBe("#stripe-portal"));
+  expect(sent).toEqual([{ method: "POST", url: "/api/billing-portal", authorization: "Bearer mine", body: {} }]);
+});
+
+test("the pricing table checks out the plan whose button is pressed, and links a plan with nothing to pay", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  page(
+    <PricingTable
+      endpoint="/api/pay"
+      plans={[
+        { name: "Free", price: "$0", features: ["1 project"], href: "/sign-up", action: "Start free" },
+        { name: "Pro", price: "$12", period: "per month", features: ["Unlimited projects"], priceId: "price_pro", featured: true },
+        { name: "Team", price: "$40", period: "per month", priceId: "price_team", action: "Choose Team" },
+      ]}
+    />,
+  );
+  expect((await screen.findByRole("link", { name: "Start free" })).getAttribute("href")).toBe("/sign-up");
+  answers.push(json({ url: "/#stripe-team" }));
+  press("Choose Team");
+  await waitFor(() => expect(window.location.hash).toBe("#stripe-team"));
+  expect(sent).toEqual([{ method: "POST", url: "/api/pay", authorization: "Bearer mine", body: { price_id: "price_team" } }]);
 });

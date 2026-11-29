@@ -1,0 +1,166 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Button, Notice } from "./parts.js";
+import { useAuth, useRoot } from "./provider.js";
+
+interface ServerPageProps {
+  /** Where a signed-out visitor goes instead, like your sign-in page. Left out, your server is asked without a token and decides. */
+  signInUrl?: string;
+  variant?: "primary" | "secondary";
+  /** As wide as what holds it. */
+  block?: boolean;
+  /** The button's words. */
+  children?: ReactNode;
+  className?: string;
+}
+
+export interface CheckoutButtonProps extends ServerPageProps {
+  /** The Stripe price to buy, which your server gets as `price_id`. */
+  priceId: string;
+  /** Your server's route that answers `{ url }`, the address of a Stripe Checkout page. Defaults to `/api/checkout`. */
+  endpoint?: string;
+}
+
+export interface CustomerPortalButtonProps extends ServerPageProps {
+  /** Your server's route that answers `{ url }`, the address of a Stripe billing portal session. Defaults to `/api/billing-portal`. */
+  endpoint?: string;
+}
+
+/** Takes the user to a Stripe Checkout page your server opens for a price. Your server gets their access token, to know who is buying. */
+export function CheckoutButton({ priceId, endpoint = "/api/checkout", children = "Subscribe", ...rest }: CheckoutButtonProps) {
+  return (
+    <ServerPageButton {...rest} component="CheckoutButton" endpoint={endpoint} body={{ price_id: priceId }}>
+      {children}
+    </ServerPageButton>
+  );
+}
+
+/** Takes the signed-in user to Stripe's billing portal, where they change their card or plan, see invoices and cancel. */
+export function CustomerPortalButton({ endpoint = "/api/billing-portal", variant = "secondary", children = "Manage billing", ...rest }: CustomerPortalButtonProps) {
+  return (
+    <ServerPageButton {...rest} component="CustomerPortalButton" endpoint={endpoint} variant={variant} body={{}}>
+      {children}
+    </ServerPageButton>
+  );
+}
+
+interface ServerPageButtonProps extends ServerPageProps {
+  component: string;
+  endpoint: string;
+  body: Record<string, string>;
+}
+
+const UNREACHED = "We could not reach the server. Check your connection and try again.";
+const NO_PAGE = "The page could not be opened. Try again.";
+
+/** A button that asks the app's own server for a page at Stripe, as the signed-in user, and goes there. */
+function ServerPageButton({ component, endpoint, body, signInUrl, variant, block, children, className }: ServerPageButtonProps) {
+  const root = useRoot(component, "scaffold-action", className);
+  const { getToken } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  // Back from Stripe, a browser may show this page as it was left, button still waiting.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setBusy(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  const open = async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const token = await getToken();
+      if (token === null && signInUrl !== undefined) return window.location.assign(signInUrl);
+      const headers: Record<string, string> = { Accept: "application/json", "Content-Type": "application/json" };
+      if (token !== null) headers.Authorization = `Bearer ${token}`;
+      const response = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify(body) }).catch(() => undefined);
+      if (!response) throw new Error(UNREACHED);
+      const answer = (await response.json().catch(() => null)) as { url?: unknown; error?: { message?: unknown } } | null;
+      const refusal = answer?.error?.message;
+      if (!response.ok) throw new Error(typeof refusal === "string" ? refusal : NO_PAGE);
+      // Only a web address is followed, so nothing a server answers can run as script here.
+      const page = typeof answer?.url === "string" ? new URL(answer.url, window.location.href) : undefined;
+      if (page?.protocol !== "https:" && page?.protocol !== "http:") throw new Error(NO_PAGE);
+      window.location.assign(page);
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : NO_PAGE);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div {...root} data-block={block ? "" : undefined}>
+      <Button variant={variant} block={block} disabled={busy} onClick={() => void open()}>
+        {children}
+      </Button>
+      {failure !== null && <Notice tone="danger">{failure}</Notice>}
+    </div>
+  );
+}
+
+export interface Plan {
+  name: string;
+  /** As shown, like `$12`. */
+  price: string;
+  /** What the price is for, like `per month`. */
+  period?: string;
+  description?: string;
+  features?: string[];
+  /** The Stripe price its button buys. Give `href` instead for a plan with nothing to pay, like a free one. */
+  priceId?: string;
+  /** Where its button links instead of checkout, like your sign-up page. */
+  href?: string;
+  /** The button's words. */
+  action?: string;
+  /** Stands out as the one to pick. */
+  featured?: boolean;
+}
+
+export interface PricingTableProps {
+  plans: Plan[];
+  /** As on `CheckoutButton`, for every plan's button. */
+  endpoint?: string;
+  signInUrl?: string;
+  className?: string;
+}
+
+/** Your plans side by side, each with a button that starts its checkout or a link. */
+export function PricingTable({ plans, endpoint, signInUrl, className }: PricingTableProps) {
+  const root = useRoot("PricingTable", "scaffold-plans", className);
+  return (
+    <div {...root}>
+      {plans.map((plan) => {
+        const variant = plan.featured ? "primary" : "secondary";
+        return (
+          <section key={plan.name} className="scaffold-plan" data-featured={plan.featured ? "" : undefined} aria-label={plan.name}>
+            <h3 className="scaffold-plan-name">{plan.name}</h3>
+            <p className="scaffold-plan-price">
+              <strong>{plan.price}</strong>
+              {plan.period !== undefined && <span> {plan.period}</span>}
+            </p>
+            {plan.description !== undefined && <p className="scaffold-text">{plan.description}</p>}
+            <ul className="scaffold-plan-features">
+              {plan.features?.map((feature) => (
+                <li key={feature}>{feature}</li>
+              ))}
+            </ul>
+            {plan.priceId !== undefined ? (
+              <CheckoutButton priceId={plan.priceId} endpoint={endpoint} signInUrl={signInUrl} variant={variant} block>
+                {plan.action ?? "Subscribe"}
+              </CheckoutButton>
+            ) : (
+              plan.href !== undefined && (
+                <a className="scaffold-button" data-variant={variant} data-block="" href={plan.href}>
+                  {plan.action ?? "Get started"}
+                </a>
+              )
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
