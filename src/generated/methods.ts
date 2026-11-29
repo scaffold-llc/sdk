@@ -52,6 +52,7 @@ export const COMMANDS = {
     alert_get: { method: "GET", path: "/v1/projects/{project_id}/alerts" },
     alert_set: { method: "PUT", path: "/v1/projects/{project_id}/alerts", idempotent: true },
     maintenance_set: { method: "PUT", path: "/v1/projects/{project_id}/maintenance", idempotent: true },
+    status_page_set: { method: "PUT", path: "/v1/projects/{project_id}/status-page", idempotent: true },
     move: { method: "POST", path: "/v1/projects/{project_id}/move", idempotent: true },
     credentials_rotate: { method: "POST", path: "/v1/projects/{project_id}/credentials/rotate", idempotent: true },
     claim_link_create: { method: "POST", path: "/v1/projects/{project_id}/claim-link" },
@@ -344,6 +345,7 @@ export const COMMANDS = {
   status: {
     get: { method: "GET", path: "/v1/status" },
     version_get: { method: "GET", path: "/v1/version" },
+    app_get: { method: "GET", path: "/v1/status/apps/{app}" },
     incident_list: { method: "GET", path: "/v1/status/incidents", items: true },
     incident_get: { method: "GET", path: "/v1/status/incidents/{incident_id}" },
   },
@@ -459,6 +461,8 @@ export interface Methods {
     alert_set(input: operations["project.alert_set"]["parameters"]["path"] & NonNullable<operations["project.alert_set"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["project.alert_set"]["responses"][200]["content"]["application/json"]>;
     /** Turn a project's maintenance mode on or off, as its owner. While on, its address and domains show a maintenance page and its deploys keep running on their own addresses. `PUT /v1/projects/{project_id}/maintenance` */
     maintenance_set(input: operations["project.maintenance_set"]["parameters"]["path"] & NonNullable<operations["project.maintenance_set"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["project.maintenance_set"]["responses"][200]["content"]["application/json"]>;
+    /** Turn a project's public status page on or off, as its owner. While on, anyone can see at /status/apps/<app> on Scaffold's site whether its app is up, from its alerts, maintenance mode and suspension, with the incidents of the last 90 days. Turning it on needs the Paid plan. `PUT /v1/projects/{project_id}/status-page` */
+    status_page_set(input: operations["project.status_page_set"]["parameters"]["path"] & NonNullable<operations["project.status_page_set"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["project.status_page_set"]["responses"][200]["content"]["application/json"]>;
     /** Move a project to another workspace, owning both. Its deploys, domains, env, database with its backups, files, source uploads, logs, cron jobs, webhooks and app users go with it and nothing goes offline. For someone else's workspace, make a claim link. A Free workspace takes no server code and holds 2 projects and 1 custom domain. `POST /v1/projects/{project_id}/move` */
     move(input: operations["project.move"]["parameters"]["path"] & NonNullable<operations["project.move"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["project.move"]["responses"][200]["content"]["application/json"]>;
     /** Owners only: give a project's DATABASE_URL a new password and SCAFFOLD_STRIPE_WEBHOOK_SECRET a new value, so copies anyone kept stop working, and redeploy its live server app with them. Sessions opened with the old password end once a deploy with the new one is live, or within an hour. Removing a member and moving the project do this too. `POST /v1/projects/{project_id}/credentials/rotate` */
@@ -973,6 +977,8 @@ export interface Methods {
     get(input?: Record<string, never>, options?: RequestOptions): Promise<operations["status.get"]["responses"][200]["content"]["application/json"]>;
     /** Show which build of Scaffold answers: its git commit and when it was built. Needs no sign-in. `GET /v1/version` */
     version_get(input?: Record<string, never>, options?: RequestOptions): Promise<operations["status.version_get"]["responses"][200]["content"]["application/json"]>;
+    /** Show an app's public status page: whether it is up, from its alerts, maintenance mode and suspension, and its incidents of the last 90 days. Needs no sign-in. Only apps whose owner turned the page on have one. `GET /v1/status/apps/{app}` */
+    app_get(input: operations["status.app_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["status.app_get"]["responses"][200]["content"]["application/json"]>;
     /** List incidents and maintenance open in the last 90 days, newest first, with updates. Needs no sign-in. `GET /v1/status/incidents` */
     incident_list(input?: NonNullable<operations["status.incident_list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["status.incident_list"]["responses"][200]["content"]["application/json"], operations["status.incident_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Show one incident or maintenance window with every update and any write-up. Needs no sign-in. `GET /v1/status/incidents/{incident_id}` */

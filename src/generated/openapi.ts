@@ -5601,6 +5601,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/status/apps/{app}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Show an app's public status page: whether it is up, from its alerts, maintenance mode and suspension, and its incidents of the last 90 days. Needs no sign-in. Only apps whose owner turned the page on have one. */
+        get: operations["status.app_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/status/incidents": {
         parameters: {
             query?: never;
@@ -6195,6 +6212,23 @@ export interface paths {
         get?: never;
         /** @description Turn a project's maintenance mode on or off, as its owner. While on, its address and domains show a maintenance page and its deploys keep running on their own addresses. */
         put: operations["project.maintenance_set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/status-page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Turn a project's public status page on or off, as its owner. While on, anyone can see at /status/apps/<app> on Scaffold's site whether its app is up, from its alerts, maintenance mode and suspension, with the incidents of the last 90 days. Turning it on needs the Paid plan. */
+        put: operations["project.status_page_set"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7243,6 +7277,11 @@ export interface components {
             /** @description Google's consent page. */
             url: string;
         };
+        AppIncident: {
+            kind: components["schemas"]["AlertKind"];
+            resolved_at?: string | null;
+            started_at: string;
+        };
         /** @description The body half of `email.send`. */
         AppMessageBody: {
             body: string;
@@ -7350,6 +7389,17 @@ export interface components {
             /** @description At most 20 domains like `acme.com`, which only matter while sign-ups are open. Replaces the whole list. Empty takes any address. @default [] */
             allowed_email_domains?: string[];
             sign_ups: components["schemas"]["AppSignUps"];
+        };
+        /** @description An app's status as its public page shows it. */
+        AppStatus: {
+            hostname: string;
+            /** @description Its alerts open or ended in the last 90 days, newest first. */
+            incidents: components["schemas"]["AppIncident"][];
+            /** @description Down or suspended is an outage, errors above its alert rule degraded. */
+            level: components["schemas"]["StatusLevel"];
+            name: string;
+            /** @description Since when the level holds, while it is not normal. */
+            since?: string | null;
         };
         /**
          * @description A user of a customer app. Each belongs to one project, so the same email in another
@@ -10586,6 +10636,11 @@ export interface components {
             name: string;
             region: components["schemas"]["Region"];
             slug: string;
+            /**
+             * @description Whether its public status page is on, which project.status_page_set sets.
+             * @default false
+             */
+            status_page?: boolean;
             template: components["schemas"]["ProjectTemplate"];
             workspace_id: components["schemas"]["WorkspaceId"];
         };
@@ -10743,6 +10798,10 @@ export interface components {
             project_id: components["schemas"]["ProjectId"];
             suspended: boolean;
         };
+        ProjectStatusPage: {
+            project_id: components["schemas"]["ProjectId"];
+            status_page: boolean;
+        };
         ProjectSummary: {
             /** @description When the alert firing now fired, which project.alert_get shows. None while none fires. */
             alert_firing_since?: string | null;
@@ -10774,6 +10833,11 @@ export interface components {
             /** @description What its app runs on, from the template it started from. None for an empty project. */
             runtime?: components["schemas"]["ProjectRuntime"] | null;
             slug: string;
+            /**
+             * @description Whether its public status page is on, which project.status_page_set sets.
+             * @default false
+             */
+            status_page?: boolean;
             /** @description Set while Scaffold has it suspended. */
             suspension?: components["schemas"]["ProjectSuspension"] | null;
             template: components["schemas"]["ProjectTemplate"];
@@ -12099,6 +12163,11 @@ export interface components {
             maintenance?: components["schemas"]["MaintenanceNotice"] | null;
             /** @description Maintenance not started yet, soonest first. */
             upcoming: components["schemas"]["Incident"][];
+        };
+        /** @description The body half of `project.status_page_set`'s input. */
+        StatusPageBody: {
+            /** @description True publishes the page; false takes it down. */
+            on: boolean;
         };
         StatusSubscribeInput: {
             channel: components["schemas"]["StatusChannel"];
@@ -33592,6 +33661,47 @@ export interface operations {
             };
         };
     };
+    "status.app_get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The first part of the app's address, like pinecrest-web for pinecrest-web.scaffold.host. */
+                app: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppStatus"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     "status.incident_list": {
         parameters: {
             query?: {
@@ -35714,6 +35824,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Maintenance"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "project.status_page_set": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `project.status_page_set`'s input. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusPageBody"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectStatusPage"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
