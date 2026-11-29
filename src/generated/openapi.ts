@@ -4235,11 +4235,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Show where a project's auth emails may link to, and the Google client its users sign in with, if any. */
+        /** @description Show where a project's auth emails may link to, who may sign up, and the Google client its users sign in with, if any. */
         get: operations["app_auth.settings_get"];
         put?: never;
         /** @description Replace the site URL a project's auth emails link to and the other URLs they may. */
         post: operations["app_auth.settings_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/sign-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Open or close sign-ups to a project's app, and choose the email domains an open app takes them from. A closed app makes no new user by password, emailed link or Google. People who have an account sign in either way. */
+        put: operations["app_auth.sign_ups_set"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6649,6 +6666,8 @@ export interface components {
             workspace_id: components["schemas"]["WorkspaceId"];
         };
         AppAuthSettings: {
+            /** @description While sign-ups are open and this lists domains, only addresses at one of them sign up. */
+            allowed_email_domains: string[];
             /**
              * @description The Google client `app_auth.google_set` stored, whose secret is never shown. None while
              *     the app has no Google sign-in.
@@ -6660,6 +6679,8 @@ export interface components {
              *     every path below its own on the same origin.
              */
             redirect_urls: string[];
+            /** @description Whether new people may sign up. People who have an account sign in either way. */
+            sign_ups: components["schemas"]["AppSignUps"];
             /**
              * @description Where auth emails link to when a request names no `redirect_to`. Without one, emails
              *     carry only their 6-digit code.
@@ -7111,6 +7132,14 @@ export interface components {
             name?: string | null;
             /** @description At least 10 characters and in no known data breach. */
             password: string;
+        };
+        /** @description Whether new people may sign up to a project's app. */
+        AppSignUps: "open" | "closed";
+        /** @description The body half of `app_auth.sign_ups_set`. */
+        AppSignUpsBody: {
+            /** @description At most 20 domains like `acme.com`, which only matter while sign-ups are open. Replaces the whole list. Empty takes any address. @default [] */
+            allowed_email_domains?: string[];
+            sign_ups: components["schemas"]["AppSignUps"];
         };
         /**
          * @description A user of a customer app. Each belongs to one project, so the same email in another
@@ -28288,6 +28317,65 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AppAuthSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppAuthSettings"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.sign_ups_set": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.sign_ups_set`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSignUpsBody"];
             };
         };
         responses: {

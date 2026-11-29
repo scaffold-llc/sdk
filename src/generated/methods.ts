@@ -247,6 +247,7 @@ export const COMMANDS = {
     user_delete: { method: "DELETE", path: "/v1/projects/{project_id}/auth/users/{user_id}", idempotent: true },
     settings_get: { method: "GET", path: "/v1/projects/{project_id}/auth/settings" },
     settings_update: { method: "POST", path: "/v1/projects/{project_id}/auth/settings", idempotent: true },
+    sign_ups_set: { method: "PUT", path: "/v1/projects/{project_id}/auth/sign-ups", idempotent: true },
     google_set: { method: "PUT", path: "/v1/projects/{project_id}/auth/google" },
     google_remove: { method: "DELETE", path: "/v1/projects/{project_id}/auth/google", idempotent: true },
     google_start: { method: "POST", path: "/v1/projects/{project_id}/auth/google/start", appServer: true },
@@ -789,10 +790,12 @@ export interface Methods {
     sign_in_event_export(input: operations["app_auth.sign_in_event_export"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_auth.sign_in_event_export"]["responses"][200]["content"]["application/json"]>;
     /** Owners only: delete an app user. Their email, password and sign-in history are erased and every session ends. `DELETE /v1/projects/{project_id}/auth/users/{user_id}` */
     user_delete(input: operations["app_auth.user_delete"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.user_delete"]["responses"][200]["content"]["application/json"]>;
-    /** Show where a project's auth emails may link to, and the Google client its users sign in with, if any. `GET /v1/projects/{project_id}/auth/settings` */
+    /** Show where a project's auth emails may link to, who may sign up, and the Google client its users sign in with, if any. `GET /v1/projects/{project_id}/auth/settings` */
     settings_get(input: operations["app_auth.settings_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_auth.settings_get"]["responses"][200]["content"]["application/json"]>;
     /** Replace the site URL a project's auth emails link to and the other URLs they may. `POST /v1/projects/{project_id}/auth/settings` */
     settings_update(input: operations["app_auth.settings_update"]["parameters"]["path"] & NonNullable<operations["app_auth.settings_update"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["app_auth.settings_update"]["responses"][200]["content"]["application/json"]>;
+    /** Open or close sign-ups to a project's app, and choose the email domains an open app takes them from. A closed app makes no new user by password, emailed link or Google. People who have an account sign in either way. `PUT /v1/projects/{project_id}/auth/sign-ups` */
+    sign_ups_set(input: operations["app_auth.sign_ups_set"]["parameters"]["path"] & NonNullable<operations["app_auth.sign_ups_set"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["app_auth.sign_ups_set"]["responses"][200]["content"]["application/json"]>;
     /** Let a project's app users sign in with Google, through the OAuth client of your own Google Cloud project: pass its client ID and secret. The secret is encrypted at rest and never shown again. In Google Cloud, list each app page that finishes a sign-in as an authorized redirect URI, and allow the same pages with app_auth.settings_update. Running it again replaces the client. `PUT /v1/projects/{project_id}/auth/google` */
     google_set(input: operations["app_auth.google_set"]["parameters"]["path"] & NonNullable<operations["app_auth.google_set"]["requestBody"]>["content"]["application/json"], options?: RequestOptions): Promise<operations["app_auth.google_set"]["responses"][200]["content"]["application/json"]>;
     /** Turn off Google sign-in for a project's app and forget its Google client. Users who signed in with Google keep their accounts and sign in by email link or code. Setting the client again connects them as before. `DELETE /v1/projects/{project_id}/auth/google` */
