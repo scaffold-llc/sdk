@@ -3536,7 +3536,7 @@ export interface paths {
         /** @description List a workspace's pages, oldest first, without blocks. */
         get: operations["page.list"];
         put?: never;
-        /** @description Create a page in a workspace, or a record's body with record_id. */
+        /** @description Create a page in a workspace, or a record's body with record_id. markdown fills it at once, as page.append reads it and of any length. */
         post: operations["page.create"];
         delete?: never;
         options?: never;
@@ -9235,6 +9235,10 @@ export interface components {
         };
         /** @description The body half of `page.create`'s input. */
         NewPage: {
+            /** @description Reads `markdown` as a file someone imports: a block `page.append` would refuse stays as its Markdown source, a thematic break is left out and a mention of someone outside the workspace stays text, so the file never fails. @default false */
+            lenient?: boolean;
+            /** @description The content the page starts with, as `page.append` reads Markdown. Empty when omitted. */
+            markdown?: string | null;
             /** @description Makes the page this record's body instead, with no title of its own. */
             record_id?: components["schemas"]["RecordId"] | null;
             /** @description A standalone page's title. */

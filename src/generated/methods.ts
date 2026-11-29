@@ -696,7 +696,7 @@ export interface Methods {
     record_list(input: operations["view.record_list"]["parameters"]["path"] & NonNullable<operations["view.record_list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["view.record_list"]["responses"][200]["content"]["application/json"], operations["view.record_list"]["responses"][200]["content"]["application/json"]["data"][number]>;
   };
   page: {
-    /** Create a page in a workspace, or a record's body with record_id. `POST /v1/workspaces/{workspace_id}/pages` */
+    /** Create a page in a workspace, or a record's body with record_id. markdown fills it at once, as page.append reads it and of any length. `POST /v1/workspaces/{workspace_id}/pages` */
     create(input: operations["page.create"]["parameters"]["path"] & NonNullable<operations["page.create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["page.create"]["responses"][200]["content"]["application/json"]>;
     /** List a workspace's pages, oldest first, without blocks. `GET /v1/workspaces/{workspace_id}/pages` */
     list(input: operations["page.list"]["parameters"]["path"] & NonNullable<operations["page.list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["page.list"]["responses"][200]["content"]["application/json"], operations["page.list"]["responses"][200]["content"]["application/json"][number]>;
