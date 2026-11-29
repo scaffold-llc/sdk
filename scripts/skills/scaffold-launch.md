@@ -5,7 +5,9 @@ description: Check what still stands between an app hosted on Scaffold and real 
 
 # Get ready to launch
 
-Every line here is a read. Run them all before you change anything, then tell the person what is ready and what is not, in one list.
+Start with {{project.launch_check}}. It runs the checks below in one read, from what Scaffold stores, and names the command that closes each gap. Payments come back as not known when a Stripe account is linked, because only Stripe knows whether it takes live charges.
+
+Every line here is a read. Read further where a check failed or is not known before you change anything, then tell the person what is ready and what is not, in one list.
 
 1. A deploy is live. {{project.get}} shows the newest deploy and its status, whether maintenance mode is on, and whether Scaffold has the project suspended.
 2. No alert is firing. {{project.alert_get}} shows the one firing now, and {{project.health_get}} the errors of the last day.

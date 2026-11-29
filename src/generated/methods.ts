@@ -48,6 +48,7 @@ export const COMMANDS = {
     health_get: { method: "GET", path: "/v1/projects/{project_id}/health" },
     status_get: { method: "GET", path: "/v1/projects/{project_id}/status" },
     limits_get: { method: "GET", path: "/v1/projects/{project_id}/limits" },
+    launch_check: { method: "GET", path: "/v1/projects/{project_id}/launch-check" },
     alert_get: { method: "GET", path: "/v1/projects/{project_id}/alerts" },
     alert_set: { method: "PUT", path: "/v1/projects/{project_id}/alerts", idempotent: true },
     maintenance_set: { method: "PUT", path: "/v1/projects/{project_id}/maintenance", idempotent: true },
@@ -433,6 +434,8 @@ export interface Methods {
     status_get(input: operations["project.status_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["project.status_get"]["responses"][200]["content"]["application/json"]>;
     /** Show the CPU, memory, disk, processes and sleep window a project's app runs under on its plan, and what its live deploy uses now. `GET /v1/projects/{project_id}/limits` */
     limits_get(input: operations["project.limits_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["project.limits_get"]["responses"][200]["content"]["application/json"]>;
+    /** Check what still stands between a project's app and real users: a live deploy, health, secrets in the upload, custom domains, sign-in emails, payments and database backups. Each check names the command to run next. `GET /v1/projects/{project_id}/launch-check` */
+    launch_check(input: operations["project.launch_check"]["parameters"]["path"], options?: RequestOptions): Promise<operations["project.launch_check"]["responses"][200]["content"]["application/json"]>;
     /** Show the error share that alerts a project's owners, 1, 2 or 5%, and the alert firing now with its errors since it started. `GET /v1/projects/{project_id}/alerts` */
     alert_get(input: operations["project.alert_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["project.alert_get"]["responses"][200]["content"]["application/json"]>;
     /** Set the error share over 5 minutes, 1, 2 or 5%, above which a project's owners get an email and an inbox item. Owners only, on the Paid plan. `PUT /v1/projects/{project_id}/alerts` */

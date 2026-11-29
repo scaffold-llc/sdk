@@ -5788,6 +5788,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/launch-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Check what still stands between a project's app and real users: a live deploy, health, secrets in the upload, custom domains, sign-in emails, payments and database backups. Each check names the command to run next. */
+        get: operations["project.launch_check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/webhooks": {
         parameters: {
             query?: never;
@@ -10145,6 +10162,26 @@ export interface components {
             unavailable: number;
         };
         ProjectId: string;
+        ProjectLaunchCheck: {
+            checks: components["schemas"]["ProjectLaunchCheckItem"][];
+            project_id: components["schemas"]["ProjectId"];
+            /** @description Whether no check failed. One that is not known or not set up does not hold it back. */
+            ready: boolean;
+        };
+        ProjectLaunchCheckItem: {
+            /**
+             * @description The command to run next: it closes a failed check, sets up one not set up, or shows
+             *     what this check could not know. None when there is nothing to do.
+             */
+            command?: string | null;
+            /** @description What was found, in a sentence. */
+            detail: string;
+            name: components["schemas"]["ProjectLaunchCheckName"];
+            status: components["schemas"]["ProjectLaunchCheckStatus"];
+        };
+        /** @enum {string} */
+        ProjectLaunchCheckName: "deploy" | "health" | "secrets" | "domains" | "sign_in" | "payments" | "backups";
+        ProjectLaunchCheckStatus: ("passed" | "failed") | "not_known" | "not_set_up";
         /** @description What the project's app may use, by its workspace's plan, and what its live deploy uses now. */
         ProjectLimits: {
             /** Format: uint32 */
@@ -33529,6 +33566,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectLimits"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "project.launch_check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectLaunchCheck"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
