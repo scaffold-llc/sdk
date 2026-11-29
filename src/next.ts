@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers.js";
 import { NextResponse, type NextRequest } from "next/server.js";
 import { Scaffold, ScaffoldError } from "./client.js";
-import type { AppSession, AppUser } from "./generated/types.js";
+import type { AppSession, AppUser, SecondFactorNeeded } from "./generated/types.js";
 import { SignatureError, verifyAccessToken, type AccessTokenClaims } from "./signatures.js";
 
 export interface ScaffoldAuthOptions {
@@ -22,6 +22,7 @@ export interface ScaffoldAuthOptions {
 type Fields<Input> = Omit<Input, "project_id">;
 type SignInInput = Fields<Parameters<Scaffold["app_auth"]["sign_in"]>[0]>;
 type VerifyInput = Fields<Parameters<Scaffold["app_auth"]["verify"]>[0]>;
+type SignInVerifyInput = Fields<Parameters<Scaffold["app_auth"]["sign_in_verify"]>[0]>;
 type CookieJar = { set(name: string, value: string, options: ReturnType<typeof cookie>): unknown; delete(name: string): unknown };
 
 const ACCESS_COOKIE = "scaffold_access";
@@ -99,6 +100,11 @@ export function scaffoldAuth(options: ScaffoldAuthOptions = {}) {
     return session.user;
   }
 
+  /** Keeps a session, or answers the challenge of a user with two-factor on for `signInVerify`. */
+  async function saveOrAsk(answer: AppSession | SecondFactorNeeded): Promise<AppUser | SecondFactorNeeded> {
+    return "challenge" in answer ? answer : saveSession(answer);
+  }
+
   // Each refresh token works once, and the platform ends the session when a spent one comes back later, so
   // parallel requests share one renewal. Shared within this server process only.
   const renewals = new Map<string, Promise<AppSession | null>>();
@@ -127,11 +133,14 @@ export function scaffoldAuth(options: ScaffoldAuthOptions = {}) {
     /** The signed-in user's access token, for calls that act as them like `app_auth.user_get`, or null. */
     accessToken: async (): Promise<string | null> => (await signedIn())?.token ?? null,
 
-    /** Sign in with email and password in a Server Function or route handler. Answers the user and never the tokens, so it is safe to return to a page. Throws a `ScaffoldError` for a wrong password, an unconfirmed address or a lockout. */
-    signIn: async (input: SignInInput): Promise<AppUser> => saveSession(await scaffold().app_auth.sign_in({ ...input, project_id: projectId() }, { clientIp: await clientIp() })),
+    /** Sign in with email and password in a Server Function or route handler. Answers the user and never the tokens, so it is safe to return to a page, or for a user with two-factor on a `challenge` for `signInVerify`. Throws a `ScaffoldError` for a wrong password, an unconfirmed address or a lockout. */
+    signIn: async (input: SignInInput): Promise<AppUser | SecondFactorNeeded> => saveOrAsk(await scaffold().app_auth.sign_in({ ...input, project_id: projectId() }, { clientIp: await clientIp() })),
 
-    /** Sign in with the address and code, or the link's token, of a confirmation or magic link email, in a Server Function or route handler. */
-    verify: async (input: VerifyInput): Promise<AppUser> => saveSession(await scaffold().app_auth.verify({ ...input, project_id: projectId() }, { clientIp: await clientIp() })),
+    /** Sign in with the address and code, or the link's token, of a confirmation or magic link email, in a Server Function or route handler. Like `signIn`, a user with two-factor on gets a `challenge`. */
+    verify: async (input: VerifyInput): Promise<AppUser | SecondFactorNeeded> => saveOrAsk(await scaffold().app_auth.verify({ ...input, project_id: projectId() }, { clientIp: await clientIp() })),
+
+    /** Finish a sign-in that answered a `challenge`, with a code from the user's authenticator app or a recovery code. */
+    signInVerify: async (input: SignInVerifyInput): Promise<AppUser> => saveSession(await scaffold().app_auth.sign_in_verify({ ...input, project_id: projectId() }, { clientIp: await clientIp() })),
 
     saveSession,
 

@@ -54,7 +54,7 @@ function AuthCard({ start, otherUrl, redirectTo, google = false, onSignIn, class
   // A reset link that opened this page asks for the new password at once, until the person turns away from it.
   const [linkLeft, setLinkLeft] = useState(false);
   const linkToken = linkLeft ? null : auth.recoveryToken;
-  const view = linkToken !== null ? "reset" : chosen;
+  const view = auth.challenge !== null ? "second_factor" : linkToken !== null ? "reset" : chosen;
 
   if (!auth.isLoaded || auth.isSignedIn) return null;
 
@@ -81,7 +81,10 @@ function AuthCard({ start, otherUrl, redirectTo, google = false, onSignIn, class
     const form = new FormData(event.currentTarget);
     void attempt(() => task(form));
   };
-  const signedIn = (session: AppSession) => onSignIn?.(session);
+  // Null means the user's two-factor code comes first, in the card `auth.challenge` opens.
+  const signedIn = (session: AppSession | null) => {
+    if (session) onSignIn?.(session);
+  };
   const send = async (purpose: AppEmailPurpose) => void (await auth.emailSend({ email, purpose, redirect_to: redirectTo }));
   const resend = (purpose: AppEmailPurpose) =>
     attempt(async () => {
@@ -161,6 +164,23 @@ function AuthCard({ start, otherUrl, redirectTo, google = false, onSignIn, class
       {label}
     </Button>
   );
+
+  if (view === "second_factor") {
+    const cancel = () => {
+      auth.signInCancel();
+      go("sign_in");
+    };
+    return card(
+      "Enter your code",
+      "Enter the 6-digit code from your authenticator app, or one of your recovery codes.",
+      <form className="grid gap-4" onSubmit={submit(async (form) => signedIn(await auth.signInVerify({ code: text(form, "code").trim() })))}>
+        <Field label="Code" name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={11} required />
+        {notices}
+        {submitButton("Continue")}
+      </form>,
+      link("Back to sign in", cancel),
+    );
+  }
 
   if (view === "sign_in") {
     return card(

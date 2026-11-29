@@ -1,6 +1,6 @@
 export { ScaffoldError } from "../client.js";
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm_dialog.js";
-export type { AppEmailPurpose, AppSession, AppSessionId, AppSessionInfo, AppUser, FormSubmitted, RealtimeEvent, StoredFile } from "../generated/types.js";
+export type { AppEmailPurpose, AppSession, AppSessionId, AppSessionInfo, AppUser, FormSubmitted, RealtimeEvent, RecoveryCodes, SecondFactorNeeded, StoredFile, TotpSetup } from "../generated/types.js";
 export type { AppAuthOptions, AuthSnapshot, SessionStorage } from "./auth.js";
 export { ContactForm, useFormSubmit, WaitlistForm, type ContactFormProps, type FormSubmit, type FormSubmitOptions, type FormSubmitState, type WaitlistFormProps } from "./forms.js";
 export { LiveList, useChannel, useLive, type Live, type LiveListProps, type LiveOptions } from "./live.js";

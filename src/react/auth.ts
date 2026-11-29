@@ -1,5 +1,5 @@
 import { ScaffoldError } from "../client.js";
-import type { AppEmailPurpose, AppEmailQueued, AppSession, AppSessionId, AppSessionInfo, AppUser, FormSubmitted } from "../generated/types.js";
+import type { AppEmailPurpose, AppEmailQueued, AppSession, AppSessionId, AppSessionInfo, AppUser, FormSubmitted, RecoveryCodes, SecondFactorNeeded, TotpSetup } from "../generated/types.js";
 import { appUserCall, type AppUserCommand, type AppUserInput } from "./request.js";
 
 /** Where the session is kept between visits. `localStorage` has this shape. */
@@ -27,6 +27,8 @@ export interface AuthSnapshot {
   recoveryToken: string | null;
   /** Why the email link or Google sign-in that opened this page signed nobody in, like a link already used or a cancel at Google. */
   linkError: ScaffoldError | null;
+  /** A sign-in of a user with two-factor on, waiting for the code from their authenticator app or a recovery code, for `signInVerify`. */
+  challenge: SecondFactorNeeded | null;
 }
 
 /** A command's input without the project, which the provider names. */
@@ -72,7 +74,7 @@ export class AppAuth {
   readonly #key: string;
   readonly #googleKey: string;
   readonly #listeners = new Set<() => void>();
-  #snapshot: AuthSnapshot = { isLoaded: false, session: null, recoveryToken: null, linkError: null };
+  #snapshot: AuthSnapshot = { isLoaded: false, session: null, recoveryToken: null, linkError: null, challenge: null };
   #started = false;
   #opening: Promise<void> | undefined;
   #refreshing: Promise<AppSession | null> | undefined;
@@ -116,8 +118,23 @@ export class AppAuth {
   /** Create a user with email and password. They are signed in once they confirm their address, with `verify` or the emailed link. */
   readonly signUp = (input: Fields<"app_auth.sign_up">): Promise<AppUser> => this.#call("app_auth.sign_up", input);
 
-  /** Sign in with email and password. A user who has not confirmed their address is refused. */
-  readonly signIn = async (input: Fields<"app_auth.sign_in">): Promise<AppSession> => this.#begin(await this.#call("app_auth.sign_in", input));
+  /** Sign in with email and password. A user who has not confirmed their address is refused. Null for a user with two-factor on: `challenge` then waits for `signInVerify`, as after every sign-in of theirs. */
+  readonly signIn = async (input: Fields<"app_auth.sign_in">): Promise<AppSession | null> => this.#begin(await this.#call("app_auth.sign_in", input));
+
+  /** Finish the sign-in `challenge` waits on, with the code from the user's authenticator app or an unused recovery code. */
+  readonly signInVerify = async ({ code }: { code: string }): Promise<AppSession> => {
+    const { challenge } = this.#snapshot;
+    if (!challenge) throw new TypeError("signInVerify needs a sign-in waiting for its code");
+    try {
+      return this.#keep(await this.#call("app_auth.sign_in_verify", { challenge: challenge.challenge, code }));
+    } catch (error) {
+      if (error instanceof ScaffoldError && error.type === "challenge_ended") this.#update({ challenge: null });
+      throw error;
+    }
+  };
+
+  /** Drop the sign-in `challenge` waits on, to sign in again from the start. */
+  readonly signInCancel = (): void => this.#update({ challenge: null });
 
   /**
    * Send the browser to Google to sign in. Google sends it back to `redirectTo`, this page unless set, where the provider finishes the sign-in.
@@ -133,11 +150,11 @@ export class AppAuth {
   /** Email a link and a 6-digit code that confirm an address, sign in without a password (`magic_link`) or reset a password (`recovery`). */
   readonly emailSend = (input: Fields<"app_auth.email_send">): Promise<AppEmailQueued> => this.#call("app_auth.email_send", input);
 
-  /** Sign in with the address and code, or the link's token, of a confirmation or magic link email. */
-  readonly verify = async (input: Fields<"app_auth.verify">): Promise<AppSession> => this.#begin(await this.#call("app_auth.verify", input));
+  /** Sign in with the address and code, or the link's token, of a confirmation or magic link email. Null when `challenge` waits for the user's two-factor code. */
+  readonly verify = async (input: Fields<"app_auth.verify">): Promise<AppSession | null> => this.#begin(await this.#call("app_auth.verify", input));
 
-  /** Set a new password with the address and code, or the link's token, of a recovery email, and sign in. */
-  readonly passwordReset = async (input: Fields<"app_auth.password_reset">): Promise<AppSession> => this.#begin(await this.#call("app_auth.password_reset", input));
+  /** Set a new password with the address and code, or the link's token, of a recovery email, and sign in. Null when `challenge` waits for the user's two-factor code. */
+  readonly passwordReset = async (input: Fields<"app_auth.password_reset">): Promise<AppSession | null> => this.#begin(await this.#call("app_auth.password_reset", input));
 
   /** Change the signed-in user's password, given the current one. Their other sessions end. */
   readonly passwordChange = async (input: Fields<"app_auth.password_change">): Promise<AppUser> => this.#call("app_auth.password_change", input, await this.#userToken("passwordChange"));
@@ -158,6 +175,25 @@ export class AppAuth {
     if (session) this.#save({ ...session, user });
     return user;
   };
+
+  /** Start turning on two-factor: a new secret for the user to add to their authenticator app. Sign-in changes only once `totpConfirm` takes a code from the app. */
+  readonly totpSetup = async (): Promise<TotpSetup> => this.#call("app_auth.totp_setup", {}, await this.#userToken("totpSetup"));
+
+  /** Turn on two-factor with a code from the app and the user's password, if they have one. Answers 10 recovery codes, shown only this once. */
+  readonly totpConfirm = async (input: Fields<"app_auth.totp_confirm">): Promise<RecoveryCodes> => {
+    const codes = await this.#call("app_auth.totp_confirm", input, await this.#userToken("totpConfirm"));
+    this.#keepUser({ two_factor: true });
+    return codes;
+  };
+
+  /** Turn off two-factor with a code from the app or an unused recovery code. */
+  readonly totpRemove = async (input: Fields<"app_auth.totp_remove">): Promise<void> => {
+    await this.#call("app_auth.totp_remove", input, await this.#userToken("totpRemove"));
+    this.#keepUser({ two_factor: false });
+  };
+
+  /** Replace the user's recovery codes, with a code from the app or an unused recovery code. The old ones stop working. */
+  readonly recoveryCodesRegenerate = async (input: Fields<"app_auth.recovery_codes_regenerate">): Promise<RecoveryCodes> => this.#call("app_auth.recovery_codes_regenerate", input, await this.#userToken("recoveryCodesRegenerate"));
 
   /** Delete the signed-in user's account for good, with their password when they have one, and end the session here. One without a password must have signed in in the last 10 minutes. */
   readonly accountDelete = async (input: Fields<"app_auth.account_delete"> = {}): Promise<void> => {
@@ -198,14 +234,30 @@ export class AppAuth {
     return token;
   }
 
-  /** A person signed in, which settles whatever the link that opened the page left. */
-  #begin(session: AppSession): AppSession {
+  /** A person proved who they are, which settles whatever the link that opened the page left. A user with two-factor on signs in once `signInVerify` brings their code. */
+  #begin(answer: AppSession | SecondFactorNeeded): AppSession | null {
+    if ("challenge" in answer) {
+      this.#update({ recoveryToken: null, linkError: null, challenge: answer });
+      return null;
+    }
     this.#snapshot = { ...this.#snapshot, recoveryToken: null, linkError: null };
-    return this.#keep(session);
+    return this.#keep(answer);
+  }
+
+  #update(changes: Partial<AuthSnapshot>): void {
+    this.#snapshot = { ...this.#snapshot, ...changes };
+    for (const listener of this.#listeners) listener();
+  }
+
+  /** Shows a change to the signed-in user at once, before their next token carries it. */
+  #keepUser(changes: Partial<AppUser>): void {
+    const { session } = this.#snapshot;
+    if (session) this.#save({ ...session, user: { ...session.user, ...changes } });
   }
 
   /** Keeps a session Scaffold just answered, timed by this device's clock, which may differ from Scaffold's. */
   #keep(session: AppSession): AppSession {
+    this.#snapshot = { ...this.#snapshot, challenge: null };
     const timed = { ...session, expires_at: nowSeconds() + session.expires_in };
     this.#save(timed);
     return timed;

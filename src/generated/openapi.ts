@@ -3895,7 +3895,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Sign a user in to a project's app with email and password, once they have confirmed their email, answering a one hour access token and a refresh token. */
+        /** @description Sign a user in to a project's app with email and password, once they have confirmed their email, answering a one hour access token and a refresh token. A user with two-factor on gets a challenge instead, for app_auth.sign_in_verify, as every sign-in of theirs does. */
         post: operations["app_auth.sign_in"];
         delete?: never;
         options?: never;
@@ -4584,6 +4584,91 @@ export interface paths {
         put?: never;
         /** @description Delete the signed-in app user's own account, as an app's Delete my account button does. Their email, password and sign-in history are erased and every session ends. A user who has a password sends it. One who signs in only by emailed link or Google has none and sends none, but must have signed in in the last 10 minutes, so a stolen access token alone cannot delete the account. */
         post: operations["app_auth.account_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/user/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Start turning on two-factor for the signed-in app user: a new authenticator secret, as text and as an otpauth URI for a QR code. Nothing changes at sign-in until app_auth.totp_confirm. */
+        post: operations["app_auth.totp_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/user/totp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Turn on two-factor for the signed-in app user with a code from their authenticator app and their password, if they have one. From then on sign-in asks for a code. Returns 10 recovery codes, shown only once. */
+        post: operations["app_auth.totp_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/user/totp/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Turn off two-factor for the signed-in app user, with a code from their authenticator app or an unused recovery code, or with none in the 10 minutes after signing in, so a user who lost both can still turn it off. */
+        post: operations["app_auth.totp_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/user/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Replace the signed-in app user's recovery codes, with a code from their authenticator app or an unused recovery code. The old ones stop working. */
+        post: operations["app_auth.recovery_codes_regenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/sign-in/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Finish an app user's sign-in that answered a challenge instead of a session, with a code from their authenticator app or an unused recovery code. The challenge lasts 10 minutes. */
+        post: operations["app_auth.sign_in_verify"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7414,6 +7499,13 @@ export interface components {
         AppSignInEventKind: ("signed_up" | "signed_in" | "wrong_password" | "confirmation_sent" | "magic_link_sent" | "password_reset_sent" | "password_reset" | "password_changed" | "signed_out") | "locked";
         /** @description How a session signed in. */
         AppSignInMethod: "password" | "email_link" | "email_code" | "google";
+        /** @description The body half of `app_auth.sign_in_verify`. */
+        AppSignInVerify: {
+            /** @description The challenge the sign-in answered with. */
+            challenge: string;
+            /** @description A code from the authenticator app, or an unused recovery code. */
+            code: string;
+        };
         /** @description The body half of `app_auth.sign_out`, which may be left out. */
         AppSignOut: {
             /** @description Ends this token's session instead of the access token's, also once that has expired. */
@@ -7446,6 +7538,23 @@ export interface components {
             /** @description Since when the level holds, while it is not normal. */
             since?: string | null;
         };
+        /** @description The body half of `app_auth.totp_confirm`. */
+        AppTotpConfirm: {
+            /** @description The 6 digit code the authenticator app shows now. */
+            code: string;
+            /** @description Their password, which a user who has one must send. A user who signs in only by emailed link or Google has none and leaves it out. @default null */
+            current_password?: string | null;
+        };
+        /** @description The body half of `app_auth.totp_remove`. */
+        AppTotpRemove: {
+            /** @description A code from the authenticator app, or an unused recovery code. Leave it out in the 10 minutes after signing in, as that sign-in took one. @default null */
+            code?: string | null;
+        };
+        /** @description The body half of `app_auth.recovery_codes_regenerate`. */
+        AppTwoFactorCode: {
+            /** @description A code from the authenticator app, or an unused recovery code. */
+            code: string;
+        };
         /**
          * @description A user of a customer app. Each belongs to one project, so the same email in another
          *     project is another user.
@@ -7465,6 +7574,8 @@ export interface components {
              *     carry the same list as the `roles` claim.
              */
             roles: string[];
+            /** @description Whether sign-in asks them for a code from their authenticator app. */
+            two_factor: boolean;
         };
         AppUserBanned: {
             banned_at: string;
@@ -27557,7 +27668,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppSession"];
+                    "application/json": components["schemas"]["AppSession"] | components["schemas"]["SecondFactorNeeded"];
                 };
             };
             /** @description A wrong password or code answers `forbidden`, for an unknown email too. Too many wrong ones in a row answer `locked`, with `details.locked_until`. The right password of an address not confirmed yet answers `forbidden` with `details.reason` `email_not_confirmed`, and the code or link of its confirmation email signs the user in. */
@@ -29300,7 +29411,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppSession"];
+                    "application/json": components["schemas"]["AppSession"] | components["schemas"]["SecondFactorNeeded"];
                 };
             };
             /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
@@ -29902,7 +30013,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppSession"];
+                    "application/json": components["schemas"]["AppSession"] | components["schemas"]["SecondFactorNeeded"];
                 };
             };
             /** @description A wrong, used or expired link or code answers `forbidden`. After five wrong codes in a row for an address, across its emails, codes answer `locked`, with `details.locked_until`; the link still works. */
@@ -29963,7 +30074,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppSession"];
+                    "application/json": components["schemas"]["AppSession"] | components["schemas"]["SecondFactorNeeded"];
                 };
             };
             /** @description A wrong, used or expired link or code answers `forbidden`. After five wrong codes in a row for an address, across its emails, codes answer `locked`, with `details.locked_until`; the link still works. */
@@ -30084,6 +30195,277 @@ export interface operations {
                 };
             };
             /** @description A wrong current password answers `wrong_password`. Too many in a row answer `locked`, with `details.locked_until`, and lock the user's sign-in too. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.totp_setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpSetup"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.totp_confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.totp_confirm`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppTotpConfirm"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /** @description A wrong password answers `wrong_password`, and a wrong code `forbidden`. Too many wrong ones in a row answer `locked`, with `details.wrong` and `details.locked_until`. Wrong passwords count toward the sign-in lock. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.totp_remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.totp_remove`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppTotpRemove"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpRemoved"];
+                };
+            };
+            /** @description A wrong password or code answers `forbidden`, for an unknown email too. Too many wrong ones in a row answer `locked`, with `details.locked_until`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.recovery_codes_regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.recovery_codes_regenerate`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppTwoFactorCode"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /** @description A wrong password or code answers `forbidden`, for an unknown email too. Too many wrong ones in a row answer `locked`, with `details.locked_until`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.sign_in_verify": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Only from the app's own server, never a browser: the `SCAFFOLD_AUTH_SECRET` every server app of the project gets. With it the server's own address spends a budget of the app's, 10 times a person's, rather than one shared by all its users. A secret of no project, or of another, answers 401 `unauthorized`. */
+                "Scaffold-App-Secret"?: string;
+                /** @description The IPv4 or IPv6 address of the end user the app's server calls for, which then spends the per-address limits as if they had called. Taken only with `Scaffold-App-Secret`, else it answers 403 `forbidden`; a value that is not one address answers 400 `invalid_request`. */
+                "Scaffold-Client-Ip"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.sign_in_verify`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSignInVerify"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSession"];
+                };
+            };
+            /** @description A wrong password or code answers `forbidden`, for an unknown email too. Too many wrong ones in a row answer `locked`, with `details.locked_until`. A challenge that expired or already finished answers `challenge_ended`. */
             403: {
                 headers: {
                     [name: string]: unknown;

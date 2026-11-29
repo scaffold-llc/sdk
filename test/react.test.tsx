@@ -33,7 +33,7 @@ function session(accessToken: string, expiresIn = 3600): AppSession {
     expires_at: Math.floor(Date.now() / 1000) + expiresIn,
     refresh_token: `sar_${accessToken}`,
     session_id: "ase_01jbz6c4e6g8j0k2m4n6p8r0s2",
-    user: { id: "usr_01jbz6d5f7h9k1m3n5q7s9t1v3", project_id: PROJECT, email: "ada@pinecrest.example", name: "Ada", has_password: true, email_confirmed_at: "2026-11-04T09:30:00Z", created_at: "2026-11-04T09:30:00Z", roles: [] },
+    user: { id: "usr_01jbz6d5f7h9k1m3n5q7s9t1v3", project_id: PROJECT, email: "ada@pinecrest.example", name: "Ada", has_password: true, email_confirmed_at: "2026-11-04T09:30:00Z", created_at: "2026-11-04T09:30:00Z", roles: [], two_factor: false },
   };
 }
 
@@ -331,6 +331,24 @@ test("a forgotten password is reset with the emailed code", async () => {
   ]);
 });
 
+test("a user with two-factor on signs in with the code from their authenticator app", async () => {
+  const onSignIn = vi.fn();
+  page(<SignIn onSignIn={onSignIn} />);
+  await screen.findByRole("heading", { name: "Sign in" });
+  fill("Email", "ada@pinecrest.example");
+  fill("Password", "correct horse battery");
+  answers.push(json({ challenge: "sac_waiting", expires_at: "2026-11-29T10:10:00Z", expires_in: 600, factors: ["totp"], passkey: null }));
+  press("Sign in");
+  await screen.findByRole("heading", { name: "Enter your code" });
+  expect(onSignIn).not.toHaveBeenCalled();
+  fill("Code", "135790");
+  answers.push(json(session("second")));
+  press("Continue");
+  await waitFor(() => expect(onSignIn).toHaveBeenCalledWith(expect.objectContaining({ access_token: "second" })));
+  expect(sent[1]).toEqual({ method: "POST", url: `${AUTH}/sign-in/verify`, authorization: null, body: { challenge: "sac_waiting", code: "135790" } });
+  expect(screen.queryByRole("heading")).toBeNull();
+});
+
 test("a password reset link asks only for the new password", async () => {
   window.history.replaceState(null, "", "/sign-in?token=one-time&type=recovery");
   page(<SignIn />);
@@ -507,6 +525,41 @@ test("a password change says the user's other sessions ended, and lists where th
     { method: "GET", url: `${AUTH}/sessions`, authorization: "Bearer mine", body: undefined },
   ]);
   expect(screen.getByLabelText("Current password")).toHaveProperty("value", "");
+});
+
+test("turning on two-factor takes a code from the app, shows the recovery codes once, and then offers to turn it off", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  answers.push(json(SESSIONS));
+  page(<UserProfile />);
+  await screen.findByText("This browser");
+  answers.push(json({ totp_secret: "JBSWY3DPEHPK3PXP", otpauth_uri: "otpauth://totp/Pinecrest:ada%40pinecrest.example?secret=JBSWY3DPEHPK3PXP" }));
+  press("Turn on two-factor");
+  await screen.findByText("JBSWY3DPEHPK3PXP");
+  fill("Code", "135790");
+  const twoFactor = within(screen.getByRole("region", { name: "Two-factor authentication" }));
+  fireEvent.change(twoFactor.getByLabelText("Password"), { target: { value: "correct horse battery" } });
+  answers.push(json({ recovery_codes: ["abcde-fghij", "klmno-pqrst"] }));
+  press("Turn on");
+  await screen.findByText("abcde-fghij");
+  press("I saved them");
+  await screen.findByRole("button", { name: "Turn off" });
+  expect(screen.queryByText("abcde-fghij")).toBeNull();
+  expect(sent.slice(1)).toEqual([
+    { method: "POST", url: `${AUTH}/user/totp`, authorization: "Bearer mine", body: {} },
+    { method: "POST", url: `${AUTH}/user/totp/confirm`, authorization: "Bearer mine", body: { code: "135790", current_password: "correct horse battery" } },
+  ]);
+});
+
+test("a user who lost their app and recovery codes turns two-factor off without a code, as the 10 minutes after signing in allow", async () => {
+  const on = session("mine");
+  localStorage.setItem(KEY, JSON.stringify({ ...on, user: { ...on.user, two_factor: true } }));
+  answers.push(json(SESSIONS));
+  page(<UserProfile />);
+  await screen.findByText("This browser");
+  answers.push(json({ totp_removed_at: "2026-11-29T20:00:00Z" }));
+  press("Turn off");
+  await screen.findByRole("button", { name: "Turn on two-factor" });
+  expect(sent.slice(1)).toEqual([{ method: "POST", url: `${AUTH}/user/totp/remove`, authorization: "Bearer mine", body: {} }]);
 });
 
 test("the account card saves a new name, which the user button shows at once", async () => {

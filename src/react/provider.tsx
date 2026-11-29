@@ -72,7 +72,7 @@ function useAppAuth(hook: string): [AppAuth, AuthSnapshot] {
   return [auth, useSyncExternalStore(auth.subscribe, auth.getSnapshot, auth.getSnapshot)];
 }
 
-export interface Auth extends AuthSnapshot, Pick<AppAuth, "signUp" | "signIn" | "signInWithGoogle" | "signOut" | "emailSend" | "verify" | "passwordReset" | "passwordChange" | "accountUpdate" | "accountDelete" | "sessionList" | "sessionRevoke" | "getToken"> {
+export interface Auth extends AuthSnapshot, Pick<AppAuth, "signUp" | "signIn" | "signInWithGoogle" | "signOut" | "emailSend" | "verify" | "passwordReset" | "passwordChange" | "accountUpdate" | "accountDelete" | "sessionList" | "sessionRevoke" | "signInVerify" | "signInCancel" | "totpSetup" | "totpConfirm" | "totpRemove" | "recoveryCodesRegenerate" | "getToken"> {
   isSignedIn: boolean;
   user: AppUser | null;
 }
@@ -81,8 +81,8 @@ export interface Auth extends AuthSnapshot, Pick<AppAuth, "signUp" | "signIn" | 
 export function useAuth(): Auth {
   const [auth, snapshot] = useAppAuth("useAuth");
   return useMemo(() => {
-    const { signUp, signIn, signInWithGoogle, signOut, emailSend, verify, passwordReset, passwordChange, accountUpdate, accountDelete, sessionList, sessionRevoke, getToken } = auth;
-    return { ...snapshot, isSignedIn: snapshot.session !== null, user: snapshot.session?.user ?? null, signUp, signIn, signInWithGoogle, signOut, emailSend, verify, passwordReset, passwordChange, accountUpdate, accountDelete, sessionList, sessionRevoke, getToken };
+    const { signUp, signIn, signInWithGoogle, signOut, emailSend, verify, passwordReset, passwordChange, accountUpdate, accountDelete, sessionList, sessionRevoke, signInVerify, signInCancel, totpSetup, totpConfirm, totpRemove, recoveryCodesRegenerate, getToken } = auth;
+    return { ...snapshot, isSignedIn: snapshot.session !== null, user: snapshot.session?.user ?? null, signUp, signIn, signInWithGoogle, signOut, emailSend, verify, passwordReset, passwordChange, accountUpdate, accountDelete, sessionList, sessionRevoke, signInVerify, signInCancel, totpSetup, totpConfirm, totpRemove, recoveryCodesRegenerate, getToken };
   }, [auth, snapshot]);
 }
 

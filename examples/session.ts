@@ -17,6 +17,8 @@ export async function signIn(request: Request): Promise<Response> {
   const { email, password } = (await request.json()) as { email: string; password: string };
   // Scaffold's edge sets X-Forwarded-For to the visitor's address, so each user spends their own rate limits.
   const session = await scaffold.app_auth.sign_in({ project_id, email, password }, { clientIp: request.headers.get("x-forwarded-for") ?? undefined });
+  // A user with two-factor on gets a challenge instead, which app_auth.sign_in_verify finishes with a code from their app.
+  if ("challenge" in session) return Response.json({ challenge: session.challenge });
   const headers = new Headers({ Location: "/" });
   for (const cookie of sessionCookies(session)) headers.append("Set-Cookie", cookie);
   return new Response(null, { status: 303, headers });

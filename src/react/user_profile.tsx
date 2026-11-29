@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
-import type { AppSessionInfo } from "../generated/types.js";
+import { useCallback, useEffect, useId, useState, type FormEvent, type MouseEvent } from "react";
+import type { AppSessionInfo, TotpSetup } from "../generated/types.js";
 import { ConfirmDialog } from "./confirm_dialog.js";
 import { Button, Field, Notice, readable, TextLink } from "./parts.js";
 import { useAuth, useRoot } from "./provider.js";
@@ -10,7 +10,7 @@ export interface UserProfileProps {
   className?: string;
 }
 
-/** The signed-in user's account: their name, their password, every place they are signed in, each of which they can sign out, and deleting the account. It renders nothing for anyone else. */
+/** The signed-in user's account: their name, their password, two-factor, every place they are signed in, each of which they can sign out, and deleting the account. It renders nothing for anyone else. */
 export function UserProfile({ redirectTo, className }: UserProfileProps) {
   const root = useRoot("UserProfile", "scaffold-card", className);
   const { user } = useAuth();
@@ -28,6 +28,7 @@ export function UserProfile({ redirectTo, className }: UserProfileProps) {
       </dl>
       <NameChange name={user.name ?? ""} />
       <PasswordChange hasPassword={hasPassword} redirectTo={redirectTo} onChanged={() => setChanges((count) => count + 1)} />
+      <TwoFactor on={user.two_factor} hasPassword={hasPassword} />
       <Sessions key={changes} />
       <DeleteAccount hasPassword={hasPassword} />
     </div>
@@ -175,6 +176,106 @@ function DeleteAccount({ hasPassword }: { hasPassword: boolean }) {
       >
         {hasPassword && <Field label="Password" name="current_password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />}
       </ConfirmDialog>
+    </section>
+  );
+}
+
+/** Turns on two-factor with an authenticator app, shows the recovery codes once, and turns it off or replaces the codes with a fresh code. */
+function TwoFactor({ on, hasPassword }: { on: boolean; hasPassword: boolean }) {
+  const { totpSetup, totpConfirm, totpRemove, recoveryCodesRegenerate } = useAuth();
+  const heading = useId();
+  const [setup, setSetup] = useState<TotpSetup | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const { busy, failure, run } = useAttempt();
+
+  const submit = (task: (code: string, form: FormData) => Promise<void>) => (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void run(() => task(String(form.get("code")).trim(), form));
+  };
+  const confirm = submit(async (code, form) => {
+    setCodes((await totpConfirm({ code, current_password: hasPassword ? String(form.get("current_password")) : null })).recovery_codes);
+    setSetup(null);
+  });
+  const regenerate = submit(async (code) => setCodes((await recoveryCodesRegenerate({ code })).recovery_codes));
+  // Not a submit, so it skips the code's required check: in the 10 minutes after signing in it needs none.
+  const turnOff = (event: MouseEvent<HTMLButtonElement>) => {
+    const code = String(new FormData(event.currentTarget.form ?? undefined).get("code") ?? "").trim();
+    void run(() => totpRemove(code ? { code } : {}));
+  };
+  const problem = failure !== null && <Notice tone="danger">{readable(failure)}</Notice>;
+
+  let body;
+  if (codes !== null) {
+    body = (
+      <>
+        <p className="scaffold-text">Save these recovery codes somewhere safe. Each signs you in once if you lose your authenticator app, and they are shown only now.</p>
+        <ul className="scaffold-list">
+          {codes.map((code) => (
+            <li key={code} className="scaffold-list-row" data-code="">
+              {code}
+            </li>
+          ))}
+        </ul>
+        <Button variant="secondary" block onClick={() => setCodes(null)}>
+          I saved them
+        </Button>
+      </>
+    );
+  } else if (on) {
+    body = (
+      <form className="scaffold-form" onSubmit={regenerate}>
+        <p className="scaffold-text">Sign-in asks for a code from your authenticator app.</p>
+        <Field label="Code from your app, or a recovery code" name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={11} required hint="Lost both? Turn it off without a code in the 10 minutes after signing in." />
+        {problem}
+        <div className="scaffold-row">
+          <Button type="submit" variant="secondary" disabled={busy}>
+            New recovery codes
+          </Button>
+          <Button type="button" variant="danger" disabled={busy} onClick={turnOff}>
+            Turn off
+          </Button>
+        </div>
+      </form>
+    );
+  } else if (setup !== null) {
+    body = (
+      <form className="scaffold-form" onSubmit={confirm}>
+        <p className="scaffold-text">
+          Add this key to your authenticator app, or <TextLink href={setup.otpauth_uri}>open it in the app</TextLink> on a device that has one. Then enter the code it shows.
+        </p>
+        <p className="scaffold-text" data-code="">
+          {setup.totp_secret}
+        </p>
+        <Field label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required data-code="" />
+        {hasPassword && <Field label="Password" name="current_password" type="password" autoComplete="current-password" required />}
+        {problem}
+        <Button type="submit" block disabled={busy}>
+          Turn on
+        </Button>
+        <TextLink disabled={busy} onClick={() => setSetup(null)}>
+          Cancel
+        </TextLink>
+      </form>
+    );
+  } else {
+    body = (
+      <>
+        <p className="scaffold-text">Ask for a code from an authenticator app each time you sign in.</p>
+        {problem}
+        <Button variant="secondary" block disabled={busy} onClick={() => void run(async () => setSetup(await totpSetup()))}>
+          Turn on two-factor
+        </Button>
+      </>
+    );
+  }
+
+  return (
+    <section className="scaffold-section" aria-labelledby={heading}>
+      <h3 className="scaffold-subtitle" id={heading}>
+        Two-factor authentication
+      </h3>
+      {body}
     </section>
   );
 }

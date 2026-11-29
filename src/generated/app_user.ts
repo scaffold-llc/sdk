@@ -22,6 +22,11 @@ export const APP_USER_ROUTES = {
   "app_auth.password_change": { method: "POST", path: "/v1/projects/{project_id}/auth/password" },
   "app_auth.account_update": { method: "PATCH", path: "/v1/projects/{project_id}/auth/user" },
   "app_auth.account_delete": { method: "POST", path: "/v1/projects/{project_id}/auth/user/delete" },
+  "app_auth.totp_setup": { method: "POST", path: "/v1/projects/{project_id}/auth/user/totp" },
+  "app_auth.totp_confirm": { method: "POST", path: "/v1/projects/{project_id}/auth/user/totp/confirm" },
+  "app_auth.totp_remove": { method: "POST", path: "/v1/projects/{project_id}/auth/user/totp/remove" },
+  "app_auth.recovery_codes_regenerate": { method: "POST", path: "/v1/projects/{project_id}/auth/user/recovery-codes" },
+  "app_auth.sign_in_verify": { method: "POST", path: "/v1/projects/{project_id}/auth/sign-in/verify" },
   "realtime.subscribe": { method: "GET", path: "/v1/projects/{project_id}/realtime/channels/{channel}" },
   "form.submit": { method: "POST", path: "/v1/projects/{project_id}/forms/{form}" },
 } as const satisfies Record<string, Route>;

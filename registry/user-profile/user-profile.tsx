@@ -1,7 +1,7 @@
 "use client";
 
-import { errorMessage, useAuth, type AppSessionInfo } from "@scaffold-llc/sdk/react";
-import { useCallback, useEffect, useId, useState, type ComponentProps, type FormEvent } from "react";
+import { errorMessage, useAuth, type AppSessionInfo, type TotpSetup } from "@scaffold-llc/sdk/react";
+import { useCallback, useEffect, useId, useState, type ComponentProps, type FormEvent, type MouseEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +15,7 @@ export interface UserProfileProps {
   className?: string;
 }
 
-/** The signed-in user's account: their name, their password, every place they are signed in, each of which they can sign out, and deleting the account. It renders nothing for anyone else. */
+/** The signed-in user's account: their name, their password, two-factor, every place they are signed in, each of which they can sign out, and deleting the account. It renders nothing for anyone else. */
 export function UserProfile({ redirectTo, className }: UserProfileProps) {
   const { user } = useAuth();
   // A new password ends the user's other sessions, so the list loads again after one.
@@ -35,6 +35,7 @@ export function UserProfile({ redirectTo, className }: UserProfileProps) {
         </dl>
         <NameChange name={user.name ?? ""} />
         <PasswordChange hasPassword={hasPassword} redirectTo={redirectTo} onChanged={() => setChanges((count) => count + 1)} />
+        <TwoFactor on={user.two_factor} hasPassword={hasPassword} />
         <Sessions key={changes} />
         <DeleteAccount hasPassword={hasPassword} />
       </CardContent>
@@ -203,6 +204,107 @@ function DeleteAccount({ hasPassword }: { hasPassword: boolean }) {
           Delete account
         </Button>
       )}
+    </section>
+  );
+}
+
+/** Turns on two-factor with an authenticator app, shows the recovery codes once, and turns it off or replaces the codes with a fresh code. */
+function TwoFactor({ on, hasPassword }: { on: boolean; hasPassword: boolean }) {
+  const { totpSetup, totpConfirm, totpRemove, recoveryCodesRegenerate } = useAuth();
+  const heading = useId();
+  const [setup, setSetup] = useState<TotpSetup | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const { busy, failure, run } = useAttempt();
+
+  const submit = (task: (code: string, form: FormData) => Promise<void>) => (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void run(() => task(String(form.get("code")).trim(), form));
+  };
+  const confirm = submit(async (code, form) => {
+    setCodes((await totpConfirm({ code, current_password: hasPassword ? String(form.get("current_password")) : null })).recovery_codes);
+    setSetup(null);
+  });
+  const regenerate = submit(async (code) => setCodes((await recoveryCodesRegenerate({ code })).recovery_codes));
+  // Not a submit, so it skips the code's required check: in the 10 minutes after signing in it needs none.
+  const turnOff = (event: MouseEvent<HTMLButtonElement>) => {
+    const code = String(new FormData(event.currentTarget.form ?? undefined).get("code") ?? "").trim();
+    void run(() => totpRemove(code ? { code } : {}));
+  };
+
+  let body;
+  if (codes !== null) {
+    body = (
+      <>
+        <p className="text-muted-foreground text-sm">Save these recovery codes somewhere safe. Each signs you in once if you lose your authenticator app, and they are shown only now.</p>
+        <ul className="grid grid-cols-2 gap-2 rounded-lg border p-4 font-mono text-sm">
+          {codes.map((code) => (
+            <li key={code}>{code}</li>
+          ))}
+        </ul>
+        <Button variant="outline" onClick={() => setCodes(null)}>
+          I saved them
+        </Button>
+      </>
+    );
+  } else if (on) {
+    body = (
+      <form className="grid gap-4" onSubmit={regenerate}>
+        <p className="text-muted-foreground text-sm">Sign-in asks for a code from your authenticator app.</p>
+        <Field label="Code from your app, or a recovery code" name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={11} required hint="Lost both? Turn it off without a code in the 10 minutes after signing in." />
+        <Failure failure={failure} />
+        <div className="flex gap-2">
+          <Button type="submit" variant="outline" disabled={busy}>
+            New recovery codes
+          </Button>
+          <Button type="button" variant="destructive" disabled={busy} onClick={turnOff}>
+            Turn off
+          </Button>
+        </div>
+      </form>
+    );
+  } else if (setup !== null) {
+    body = (
+      <form className="grid gap-4" onSubmit={confirm}>
+        <p className="text-muted-foreground text-sm">
+          Add this key to your authenticator app, or{" "}
+          <a href={setup.otpauth_uri} className="font-medium underline-offset-4 hover:underline">
+            open it in the app
+          </a>{" "}
+          on a device that has one. Then enter the code it shows.
+        </p>
+        <p className="font-mono text-sm break-all">{setup.totp_secret}</p>
+        <Field label="Code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required />
+        {hasPassword && <Field label="Password" name="current_password" type="password" autoComplete="current-password" required />}
+        <Failure failure={failure} />
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setSetup(null)}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy}>
+            Turn on
+          </Button>
+        </div>
+      </form>
+    );
+  } else {
+    body = (
+      <>
+        <p className="text-muted-foreground text-sm">Ask for a code from an authenticator app each time you sign in.</p>
+        <Failure failure={failure} />
+        <Button variant="outline" className="justify-self-start" disabled={busy} onClick={() => void run(async () => setSetup(await totpSetup()))}>
+          Turn on two-factor
+        </Button>
+      </>
+    );
+  }
+
+  return (
+    <section className="grid gap-4 border-t pt-6" aria-labelledby={heading}>
+      <h3 id={heading} className="text-sm font-semibold">
+        Two-factor authentication
+      </h3>
+      {body}
     </section>
   );
 }

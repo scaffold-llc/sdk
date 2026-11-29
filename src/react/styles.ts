@@ -59,6 +59,7 @@ export const STYLES_CSS = `
 .scaffold-field-error { color: var(--scaffold-danger-ink); font-size: var(--scaffold-text-xs); }
 /* The field a bot fills and a person never sees: off the page rather than hidden, which bots skip. */
 .scaffold-trap { position: absolute; inset-inline-start: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.scaffold-text[data-code], .scaffold-list-row[data-code] { font-family: var(--scaffold-font-mono); }
 
 .scaffold-button {
   display: inline-flex;

@@ -58,7 +58,7 @@ function AuthForm({ component, start, otherUrl, redirectTo, google = false, onSi
   const [linkLeft, setLinkLeft] = useState(false);
   const linkToken = linkLeft ? null : auth.recoveryToken;
   // Each view is keyed by its name below, so no input of one keeps what was typed into another's.
-  const view = linkToken !== null ? "reset" : chosen;
+  const view = auth.challenge !== null ? "second_factor" : linkToken !== null ? "reset" : chosen;
 
   if (!auth.isLoaded || auth.isSignedIn) return null;
 
@@ -86,7 +86,10 @@ function AuthForm({ component, start, otherUrl, redirectTo, google = false, onSi
     void attempt(() => task(form));
   };
   // A call of its own, since `onSignIn?.(await ...)` would skip the sign-in itself when no one listens.
-  const signedIn = (session: AppSession) => onSignIn?.(session);
+  // Null means the user's two-factor code comes first, in the view `auth.challenge` opens.
+  const signedIn = (session: AppSession | null) => {
+    if (session) onSignIn?.(session);
+  };
   const send = async (purpose: AppEmailPurpose) => void (await auth.emailSend({ email, purpose, redirect_to: redirectTo }));
   const resend = (purpose: AppEmailPurpose) =>
     attempt(async () => {
@@ -131,6 +134,31 @@ function AuthForm({ component, start, otherUrl, redirectTo, google = false, onSi
     </TextLink>
   );
   const other = (label: string, to: View) => (otherUrl === undefined ? <TextLink onClick={() => go(to)}>{label}</TextLink> : <TextLink href={otherUrl}>{label}</TextLink>);
+
+  if (view === "second_factor") {
+    const cancel = () => {
+      auth.signInCancel();
+      go("sign_in");
+    };
+    return (
+      <div {...root} key={view}>
+        <h2 className="scaffold-title">Enter your code</h2>
+        <p className="scaffold-text">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+        <form className="scaffold-form" onSubmit={submit(async (form) => signedIn(await auth.signInVerify({ code: text(form, "code").trim() })))}>
+          <Field label="Code" name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={11} required data-code="" />
+          {notices}
+          <Button type="submit" block disabled={busy}>
+            Continue
+          </Button>
+        </form>
+        <div className="scaffold-row">
+          <TextLink disabled={busy} onClick={cancel}>
+            Back to sign in
+          </TextLink>
+        </div>
+      </div>
+    );
+  }
 
   if (view === "sign_in") {
     return (
