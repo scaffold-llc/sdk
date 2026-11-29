@@ -12,6 +12,7 @@ const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a tok
   scaffold deploys                 List the project's deploys, newest first
   scaffold logs [deploy_id]        Print the app's output, or the build's steps with --build
   scaffold rollback <deploy_id>    Put an earlier deploy back live
+  scaffold sql "<select>"          Ask the app's database one read-only SELECT and print up to 200 rows
   scaffold env set NAME=value ...  Set env vars, redeploying a live app once
   scaffold projects                List the projects the token can see, with their ids
   scaffold skills <assistant>      Write the skills that teach claude, codex, copilot, cursor or devin to deploy, debug and launch here. Needs no token
@@ -132,6 +133,20 @@ export async function run(args: string[], out: (line: string) => void): Promise<
       const page = await scaffold.deploy.logs({ deploy_id, kind: values.build ? "build" : "runtime", range: values.range as "15m" | "1h" | "24h" | "7d" | undefined });
       for (const line of page.lines) say(line.at ? `${line.at} ${line.text}` : line.text);
       return [page, true];
+    },
+    async sql() {
+      const sql = rest.join(" ");
+      if (!sql.trim()) throw new TypeError('Give the query in quotes, like scaffold sql "select * from users limit 10"');
+      const answer = await scaffold.app_db.query({ project_id: await projectOf(values.project, "."), sql });
+      const table = [answer.columns, ...answer.rows.map((row) => row.map((value) => (value ?? "null").replaceAll("\n", "\\n")))];
+      const widths = answer.columns.map((_, column) => Math.max(...table.map((row) => row[column]!.length)));
+      for (const [index, row] of table.entries()) {
+        say(row.map((value, column) => value.padEnd(widths[column]!)).join("  ").trimEnd());
+        if (index === 0) say(widths.map((width) => "-".repeat(width)).join("  "));
+      }
+      const count = `${answer.rows.length} ${answer.rows.length === 1 ? "row" : "rows"}`;
+      say(answer.has_more ? `The first ${count}: the query answers more, so narrow it with WHERE or read on with OFFSET` : count);
+      return [answer, true];
     },
     async rollback() {
       if (!rest[0]) throw new TypeError("Say which deploy to put back live: `scaffold deploys` lists them");

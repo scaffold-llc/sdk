@@ -111,6 +111,14 @@ test("logs reads the newest deploy's output, rollback puts a deploy back, and a 
   expect(lines).toEqual(["plan_required: plan_required happened (err_1)"]);
 });
 
+test("sql asks the project's database the query and prints its rows as a table, saying when it answers more", async () => {
+  answers.push({ project_id: "prj_1", columns: ["id", "email"], rows: [["1", "ada@pinecrest.dev"], ["22", null]], has_more: true });
+  expect(await run(["sql", "select id, email from users", "--project", "prj_1"], out)).toBe(0);
+
+  expect(sent).toEqual([{ call: "POST /v1/projects/prj_1/database/query", body: { sql: "select id, email from users" } }]);
+  expect(lines).toEqual(["id  email", "--  -----------------", "1   ada@pinecrest.dev", "22  null", "The first 2 rows: the query answers more, so narrow it with WHERE or read on with OFFSET"]);
+});
+
 test("a command line it cannot read prints the usage and exits 2, before calling anything", async () => {
   for (const args of [[], ["ship"], ["deploy", "--force"], ["env", "set", "NOVALUE"], ["rollback"], ["deploys"]]) {
     lines = [];

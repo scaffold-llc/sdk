@@ -120,12 +120,13 @@ It zips the folder, uploads it, deploys it and prints the build's steps until th
 ```bash
 npx @scaffold-llc/sdk projects   # the projects the token can see, with their ids
 npx @scaffold-llc/sdk logs       # the app's output, or the build's steps with --build
+npx @scaffold-llc/sdk sql "select id, email from users order by id desc limit 20"
 npx @scaffold-llc/sdk env set SESSION_SECRET=change-me PUBLIC_URL=https://pinecrest.example
 npx @scaffold-llc/sdk deploys    # every deploy, newest first
 npx @scaffold-llc/sdk rollback dpl_... --restore-database
 ```
 
-Local env files like `.env` stay on your machine: set those values with `env set`, which redeploys a live app once however many you set. Add `--json` to any command and it prints the command's answer as JSON and nothing else, for an assistant or a script to read. With the package installed, the command is `scaffold` in your npm scripts, like `"deploy": "scaffold deploy"`, and `scaffold --help` lists every command and flag.
+Local env files like `.env` stay on your machine: set those values with `env set`, which redeploys a live app once however many you set. `sql` asks the app's database one SELECT as the app's own role in a read-only transaction, so it changes nothing, and prints up to 200 rows as a table. Add `--json` to any command and it prints the command's answer as JSON and nothing else, for an assistant or a script to read. With the package installed, the command is `scaffold` in your npm scripts, like `"deploy": "scaffold deploy"`, and `scaffold --help` lists every command and flag.
 
 ## Teach your assistant
 
