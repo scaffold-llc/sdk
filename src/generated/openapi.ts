@@ -750,6 +750,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/deploys/{deploy_id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Admin only: read a page of any app's deploy log, its output or its build steps, as deploy.logs reads it, after saying why: support, safety, billing or legal, and in the admin's own words. Records that this admin read it, on whose account and why, before the log is read. */
+        post: operations["admin.logs_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/activity": {
         parameters: {
             query?: never;
@@ -6309,6 +6326,8 @@ export interface components {
             command: string;
             /** @description What it recorded, like `person.admin_looked` or `person.admin_added`. */
             kind: string;
+            /** @description That reason in the admin's words, until the workspace is erased. */
+            note?: string | null;
             /** @description The person it was about. */
             person_id?: components["schemas"]["PersonId"] | null;
             /**
@@ -6316,6 +6335,8 @@ export interface components {
              * @description Increases with every change on the platform. Pass it as `before` for older entries.
              */
             position: number;
+            /** @description Why the admin opened an app's logs, on a read of them. */
+            reason?: components["schemas"]["AdminLookReason"] | null;
             recorded_at: string;
             /**
              * Format: int64
@@ -6408,6 +6429,26 @@ export interface components {
             note: string;
             recorded_at: string;
         };
+        /** @description The body half of `admin.logs_read`'s input. */
+        AdminLogsBody: {
+            /** Format: uint64 @description A page's next, to read on from there. @default null */
+            after?: number | null;
+            /**
+             * @description runtime, the app's output, or build, the deploy's steps to live. Left out, runtime.
+             * @default runtime
+             */
+            kind?: components["schemas"]["DeployLogKind"];
+            /** @description Why, in the admin's words, like the support request it answers. 1 to 300 characters. */
+            note: string;
+            /**
+             * @description Only lines from the last 15m, 1h, 24h or 7d. Left out, all that is kept.
+             * @default null
+             */
+            range?: components["schemas"]["DeployLogRange"] | null;
+            reason: components["schemas"]["AdminLookReason"];
+        };
+        /** @description Why an admin opens an account's logs: the purposes the Privacy notice names. */
+        AdminLookReason: "support" | "safety" | "billing" | "legal";
         AdminMembership: {
             account: components["schemas"]["AdminWorkspace"];
             role: components["schemas"]["Role"];
@@ -15514,6 +15555,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminWorkspace"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "admin.logs_read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploy_id: components["schemas"]["DeployId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `admin.logs_read`'s input. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminLogsBody"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployLogs"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
