@@ -1547,7 +1547,7 @@ export interface paths {
         };
         /** @description List a project's uploads of its code, newest first. An upload's sha256 is all deploy.create needs to build it. */
         get: operations["source.list"];
-        /** @description Upload a project's code as one zip, stored once by its hash. Only the newest 5 uploads are kept, and uploading one again makes it the newest. The app's files sit at the zip's root, not in a folder. The first of these there decides what it is: go.mod for a Go app, Cargo.toml and Cargo.lock for a Rust app, package.json with a start script or main file for a Node app, index.html for a static site. Leave out node_modules and target. */
+        /** @description Upload a project's code as one zip, stored once by its hash. Only the newest 5 uploads are kept, and uploading one again makes it the newest. The app's files sit at the zip's root, not in a folder. The first of these there decides what it is: go.mod for a Go app, Cargo.toml and Cargo.lock for a Rust app, package.json with a start script or main file for a Node app, index.html for a static site. Leave out node_modules and target. A file that looks like it holds a secret, like a .env or a live API key, is named in secrets, never its value. Take each value out and upload again: an app reads it from env.set instead, and a static site, which serves its files to anyone, holds only keys meant for browsers. */
         put: operations["source.upload"];
         post?: never;
         delete?: never;
@@ -1565,7 +1565,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Upload a project's code as text files by path when you cannot send a zip. Scaffold zips them and stores the zip as source.upload does, under the same limits. Paths start at the app's root, and the first of these there decides what it is: go.mod for a Go app, Cargo.toml and Cargo.lock for a Rust app, package.json with a start script or main file for a Node app, index.html for a static site. Leave out node_modules and target. */
+        /** @description Upload a project's code as text files by path when you cannot send a zip. Scaffold zips them and stores the zip as source.upload does, under the same limits. Paths start at the app's root, and the first of these there decides what it is: go.mod for a Go app, Cargo.toml and Cargo.lock for a Rust app, package.json with a start script or main file for a Node app, index.html for a static site. Leave out node_modules and target. A file that looks like it holds a secret, like a .env or a live API key, is named in secrets, never its value. Take each value out and upload again: an app reads it from env.set instead, and a static site, which serves its files to anyone, holds only keys meant for browsers. */
         post: operations["source.upload_files"];
         delete?: never;
         options?: never;
@@ -11344,6 +11344,13 @@ export interface components {
             project_id: components["schemas"]["ProjectId"];
             sha256: string;
         };
+        /** @description One file of an upload that looks like it holds a secret. It names the file, never the value. */
+        SourceSecret: {
+            kind: components["schemas"]["SourceSecretKind"];
+            /** @description The file's path in the upload. */
+            path: string;
+        };
+        SourceSecretKind: "env_file" | "private_key" | "aws_access_key" | "stripe_live_key" | "github_token" | "slack_token" | "openai_api_key" | "anthropic_api_key" | "scaffold_token";
         /** @description Each file's path from the app's root, like src/index.js, to its UTF-8 text. Zipped under source.upload's limits: at most 50 MB zipped, 10,000 files and 500 MB unpacked, with relative paths and no .. */
         SourceTextFiles: {
             [key: string]: string;
@@ -11351,6 +11358,8 @@ export interface components {
         /** @description An archive of a project's code as uploaded, which deploys name by its hash. */
         SourceUpload: {
             project_id: components["schemas"]["ProjectId"];
+            /** @description Files that look like they hold a secret, by path and kind, never the value. Take each value out and upload again: an app reads it from env.set instead, and a static site, which serves its files to anyone, holds only keys meant for browsers. @default [] */
+            secrets?: components["schemas"]["SourceSecret"][];
             /** @description The archive's SHA-256 in lowercase hex. */
             sha256: string;
             /** Format: int64 */
