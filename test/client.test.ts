@@ -480,6 +480,30 @@ describe("lists", () => {
     expect(sent.map(({ url }) => url.search)).toEqual(["?workspace_id=wsp_1&status=doing", "?workspace_id=wsp_1&status=doing&starting_after=tsk_2"]);
   });
 
+  test("a list that answers a bare array is walked too: page by page by its last item until an empty page, the way its input asks, and all() collects every item", async () => {
+    const scaffold = new Scaffold({ token: "scf_live_a" });
+    answers.push(json([{ id: "ent_3" }, { id: "ent_2" }]), json([{ id: "ent_1" }]), json([]));
+    expect((await scaffold.credit.ledger_list({ workspace_id: "wsp_1" }).all()).map((entry) => entry.id)).toEqual(["ent_3", "ent_2", "ent_1"]);
+    expect(sent.map(({ url }) => url.search)).toEqual(["", "?before=ent_2", "?before=ent_1"]);
+
+    // Changes read oldest first with after, which the server refuses beside before.
+    sent = [];
+    answers.push(json([{ position: 8 }, { position: 9 }]), json([]));
+    const positions: number[] = [];
+    for await (const change of scaffold.change.list({ workspace_id: "wsp_1", after: 7 })) positions.push(change.position);
+    expect(positions).toEqual([8, 9]);
+    expect(sent.map(({ url }) => url.search)).toEqual(["?after=7", "?after=9"]);
+
+    // A list with no more pages is one request, and still one array when awaited.
+    sent = [];
+    answers.push(json([{ name: "A" }, { name: "B" }]), json([{ name: "A" }]));
+    const names: string[] = [];
+    for await (const variable of scaffold.env.list({ project_id: "prj_1" })) names.push(variable.name);
+    expect(names).toEqual(["A", "B"]);
+    expect(await scaffold.env.list({ project_id: "prj_1" })).toEqual([{ name: "A" }]);
+    expect(sent).toHaveLength(2);
+  });
+
   test("a list sent as a POST pages through its body", async () => {
     answers.push(json({ data: [{ id: "rec_1" }], has_more: true, next_cursor: "rec_1" }), json({ data: [{ id: "rec_2" }], has_more: false, next_cursor: null }));
     const seen: string[] = [];

@@ -58,6 +58,10 @@ export interface Route {
   path: string;
   /** A read that answers a page of `data`, paged by `starting_after`. */
   list?: boolean;
+  /** A read that answers its items as a bare array. */
+  items?: boolean;
+  /** For such a read with more pages: each input field that asks for the next one, and the field of the last item it takes. */
+  more?: Record<string, string>;
   /** The input field sent as the raw body, a zip, instead of the JSON body. */
   zip?: string;
   /** A write that takes `Idempotency-Key`, so sending it again never runs it twice. */
@@ -96,22 +100,54 @@ export class ScaffoldError extends Error {
 export class List<Page, Item> implements PromiseLike<Page>, AsyncIterable<Item> {
   #first: Promise<Page> | undefined;
 
-  constructor(private readonly fetchPage: (startingAfter?: string) => Promise<Page>) {}
+  /** `fetchPage` reads the first page, or the one the fields in `more` ask for. `read` answers a page's items, and those fields when a page may follow. */
+  constructor(
+    private readonly fetchPage: (more?: Input) => Promise<Page>,
+    private readonly read: (page: Page) => { items: Item[]; more?: Input },
+  ) {}
 
   then<A = Page, B = never>(onFulfilled?: ((page: Page) => A | PromiseLike<A>) | null, onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null): Promise<A | B> {
     this.#first ??= this.fetchPage();
     return this.#first.then(onFulfilled, onRejected);
   }
 
+  catch<B = never>(onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null): Promise<Page | B> {
+    return this.then(undefined, onRejected);
+  }
+
+  finally(onFinally?: (() => void) | null): Promise<Page> {
+    return this.then().finally(onFinally);
+  }
+
+  /** Every item of every page, as one array. */
+  async all(): Promise<Item[]> {
+    const items: Item[] = [];
+    for await (const item of this) items.push(item);
+    return items;
+  }
+
   async *[Symbol.asyncIterator](): AsyncIterator<Item> {
-    let page: unknown = await this;
-    for (;;) {
-      const { data, has_more, next_cursor } = page as { data: Item[]; has_more: boolean; next_cursor?: string | null };
-      yield* data;
-      if (!has_more || typeof next_cursor !== "string") return;
-      page = await this.fetchPage(next_cursor);
+    for (let page = await this.then(); ; ) {
+      const { items, more } = this.read(page);
+      yield* items;
+      if (!more) return;
+      page = await this.fetchPage(more);
     }
   }
+}
+
+/** A page's items, and the input fields that ask for the page after it when one may follow. */
+function pageOf(route: Route, input: Input, page: unknown): { items: unknown[]; more?: Input } {
+  if (route.list) {
+    const { data, has_more, next_cursor } = page as { data: unknown[]; has_more: boolean; next_cursor?: string | null };
+    return { items: data, more: has_more && typeof next_cursor === "string" ? { starting_after: next_cursor } : undefined };
+  }
+  const items = page as Input[];
+  const last = items[items.length - 1];
+  if (!route.more || !last) return { items };
+  // A list that reads either way goes on the way its input asked. An empty page ends it.
+  const asks = Object.keys(route.more).find((field) => input[field] != null) ?? Object.keys(route.more)[0]!;
+  return { items, more: { [asks]: last[route.more[asks]!] } };
 }
 
 type Input = Record<string, unknown>;
@@ -174,7 +210,13 @@ export class Scaffold {
     this.#appSecret = options.appSecret ?? env?.SCAFFOLD_AUTH_SECRET;
     for (const [resource, actions] of Object.entries(COMMANDS)) {
       const methods = Object.entries(actions as Record<string, Route>).map(([action, route]) => {
-        const call = (input: Input = {}, options: CallOptions = {}) => (route.list ? new List((startingAfter) => this.#call(route, startingAfter === undefined ? input : { ...input, starting_after: startingAfter }, options)) : this.#call(route, input, options));
+        const call = (input: Input = {}, options: CallOptions = {}) =>
+          route.list || route.items
+            ? new List(
+                (more) => this.#call(route, { ...input, ...more }, options),
+                (page) => pageOf(route, input, page),
+              )
+            : this.#call(route, input, options);
         return [action, call];
       });
       Object.assign(this, { [resource]: Object.fromEntries(methods) });

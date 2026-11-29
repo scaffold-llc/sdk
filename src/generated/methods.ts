@@ -22,7 +22,7 @@ export const COMMANDS = {
     export_start: { method: "POST", path: "/v1/workspaces/{workspace_id}/exports", idempotent: true },
     export_get: { method: "GET", path: "/v1/workspaces/{workspace_id}/export" },
     export_download: { method: "GET", path: "/v1/workspaces/{workspace_id}/exports/{export_id}/download" },
-    list: { method: "GET", path: "/v1/workspaces" },
+    list: { method: "GET", path: "/v1/workspaces", items: true },
     member_invite: { method: "POST", path: "/v1/workspaces/{workspace_id}/invites", idempotent: true },
     invite_revoke: { method: "DELETE", path: "/v1/invites/{invite_id}", idempotent: true },
     invite_restore: { method: "POST", path: "/v1/invites/{invite_id}/restore", idempotent: true },
@@ -58,7 +58,7 @@ export const COMMANDS = {
   },
   env: {
     set: { method: "POST", path: "/v1/projects/{project_id}/env" },
-    list: { method: "GET", path: "/v1/projects/{project_id}/env" },
+    list: { method: "GET", path: "/v1/projects/{project_id}/env", items: true },
     delete: { method: "DELETE", path: "/v1/projects/{project_id}/env/{name}", idempotent: true },
     restore: { method: "POST", path: "/v1/projects/{project_id}/env/{name}/restore", idempotent: true },
   },
@@ -66,12 +66,12 @@ export const COMMANDS = {
     upload: { method: "PUT", path: "/v1/projects/{project_id}/sources", zip: "archive", idempotent: true },
     upload_files: { method: "POST", path: "/v1/projects/{project_id}/sources/files", idempotent: true },
     delete: { method: "DELETE", path: "/v1/projects/{project_id}/sources/{sha256}", idempotent: true },
-    list: { method: "GET", path: "/v1/projects/{project_id}/sources" },
+    list: { method: "GET", path: "/v1/projects/{project_id}/sources", items: true },
     file_list: { method: "GET", path: "/v1/projects/{project_id}/sources/{sha256}/files" },
     file_get: { method: "GET", path: "/v1/projects/{project_id}/sources/{sha256}/file" },
   },
   github: {
-    repository_list: { method: "GET", path: "/v1/workspaces/{workspace_id}/github/repositories" },
+    repository_list: { method: "GET", path: "/v1/workspaces/{workspace_id}/github/repositories", items: true },
     connect: { method: "POST", path: "/v1/projects/{project_id}/github", idempotent: true },
     get: { method: "GET", path: "/v1/projects/{project_id}/github" },
     branch_set: { method: "PATCH", path: "/v1/projects/{project_id}/github", idempotent: true },
@@ -88,7 +88,7 @@ export const COMMANDS = {
   },
   cron: {
     create: { method: "POST", path: "/v1/projects/{project_id}/cron-jobs", idempotent: true },
-    list: { method: "GET", path: "/v1/projects/{project_id}/cron-jobs" },
+    list: { method: "GET", path: "/v1/projects/{project_id}/cron-jobs", items: true },
     update: { method: "PATCH", path: "/v1/cron-jobs/{cron_job_id}", idempotent: true },
     delete: { method: "DELETE", path: "/v1/cron-jobs/{cron_job_id}", idempotent: true },
     run_now: { method: "POST", path: "/v1/cron-jobs/{cron_job_id}/run", idempotent: true },
@@ -98,7 +98,7 @@ export const COMMANDS = {
     report: { method: "POST", path: "/v1/test-runs/{test_run_id}/results", idempotent: true },
     fix: { method: "PUT", path: "/v1/test-runs/{test_run_id}/fix", idempotent: true },
     rerun: { method: "POST", path: "/v1/test-runs/{test_run_id}/reruns", idempotent: true },
-    list: { method: "GET", path: "/v1/projects/{project_id}/test-runs" },
+    list: { method: "GET", path: "/v1/projects/{project_id}/test-runs", items: true },
     get: { method: "GET", path: "/v1/test-runs/{test_run_id}" },
     delete: { method: "DELETE", path: "/v1/test-runs/{test_run_id}", idempotent: true },
   },
@@ -111,16 +111,16 @@ export const COMMANDS = {
   },
   token: {
     create: { method: "POST", path: "/v1/tokens", idempotent: true },
-    list: { method: "GET", path: "/v1/tokens" },
+    list: { method: "GET", path: "/v1/tokens", items: true },
     revoke: { method: "DELETE", path: "/v1/tokens/{token_id}", idempotent: true },
   },
   oauth: {
-    grant_list: { method: "GET", path: "/v1/oauth/grants" },
+    grant_list: { method: "GET", path: "/v1/oauth/grants", items: true },
     grant_revoke: { method: "DELETE", path: "/v1/oauth/grants/{grant_id}", idempotent: true },
   },
   credit: {
     balance_get: { method: "GET", path: "/v1/workspaces/{workspace_id}/credits" },
-    ledger_list: { method: "GET", path: "/v1/workspaces/{workspace_id}/credits/ledger" },
+    ledger_list: { method: "GET", path: "/v1/workspaces/{workspace_id}/credits/ledger", items: true, more: { before: "id" } },
     cap_set: { method: "POST", path: "/v1/workspaces/{workspace_id}/credits/cap", idempotent: true },
     pack_list: { method: "GET", path: "/v1/credits/packs" },
     top_up_start: { method: "POST", path: "/v1/workspaces/{workspace_id}/credits/top-ups", idempotent: true },
@@ -130,7 +130,7 @@ export const COMMANDS = {
   },
   billing: {
     get: { method: "GET", path: "/v1/workspaces/{workspace_id}/billing" },
-    payment_list: { method: "GET", path: "/v1/workspaces/{workspace_id}/billing/payments" },
+    payment_list: { method: "GET", path: "/v1/workspaces/{workspace_id}/billing/payments", items: true },
     prices_get: { method: "GET", path: "/v1/billing/prices" },
     subscribe_start: { method: "POST", path: "/v1/workspaces/{workspace_id}/billing/subscribe", idempotent: true },
     subscribe_cancel: { method: "POST", path: "/v1/workspaces/{workspace_id}/billing/subscribe/cancel", idempotent: true },
@@ -140,17 +140,17 @@ export const COMMANDS = {
     withdraw: { method: "POST", path: "/v1/workspaces/{workspace_id}/billing/withdraw", idempotent: true },
   },
   change: {
-    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/changes" },
+    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/changes", items: true, more: { before: "position", after: "position" } },
     command_get: { method: "GET", path: "/v1/commands/{command_id}/changes" },
     export: { method: "GET", path: "/v1/workspaces/{workspace_id}/changes/export" },
   },
   trash: {
-    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/trash" },
+    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/trash", items: true, more: { before: "position" } },
     erase: { method: "POST", path: "/v1/trash/{id}/erase", idempotent: true },
   },
   database: {
     create: { method: "POST", path: "/v1/workspaces/{workspace_id}/databases", idempotent: true },
-    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/databases" },
+    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/databases", items: true },
     rename: { method: "POST", path: "/v1/databases/{database_id}/rename", idempotent: true },
     archive: { method: "POST", path: "/v1/databases/{database_id}/archive", idempotent: true },
     restore: { method: "POST", path: "/v1/databases/{database_id}/restore", idempotent: true },
@@ -175,7 +175,7 @@ export const COMMANDS = {
     bulk_create: { method: "POST", path: "/v1/databases/{database_id}/records/bulk-create", idempotent: true },
     bulk_archive: { method: "POST", path: "/v1/databases/{database_id}/records/bulk-archive", idempotent: true },
     bulk_restore: { method: "POST", path: "/v1/databases/{database_id}/records/bulk-restore", idempotent: true },
-    history: { method: "GET", path: "/v1/records/{record_id}/history" },
+    history: { method: "GET", path: "/v1/records/{record_id}/history", items: true, more: { before_version: "version" } },
     undo: { method: "POST", path: "/v1/record-commands/{command_id}/undo", idempotent: true },
   },
   card: {
@@ -191,7 +191,7 @@ export const COMMANDS = {
   },
   view: {
     create: { method: "POST", path: "/v1/databases/{database_id}/views", idempotent: true },
-    list: { method: "GET", path: "/v1/databases/{database_id}/views" },
+    list: { method: "GET", path: "/v1/databases/{database_id}/views", items: true },
     update: { method: "POST", path: "/v1/views/{view_id}", idempotent: true },
     rename: { method: "POST", path: "/v1/views/{view_id}/rename", idempotent: true },
     archive: { method: "POST", path: "/v1/views/{view_id}/archive", idempotent: true },
@@ -200,7 +200,7 @@ export const COMMANDS = {
   },
   page: {
     create: { method: "POST", path: "/v1/workspaces/{workspace_id}/pages", idempotent: true },
-    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/pages" },
+    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/pages", items: true },
     get: { method: "GET", path: "/v1/pages/{page_id}" },
     rename: { method: "POST", path: "/v1/pages/{page_id}/rename", idempotent: true },
     archive: { method: "POST", path: "/v1/pages/{page_id}/archive", idempotent: true },
@@ -209,7 +209,7 @@ export const COMMANDS = {
     append: { method: "POST", path: "/v1/pages/{page_id}/blocks", idempotent: true },
     propose: { method: "POST", path: "/v1/pages/{page_id}/proposals", idempotent: true },
     proposal_get: { method: "GET", path: "/v1/pages/{page_id}/proposals/{proposal_id}" },
-    proposal_list: { method: "GET", path: "/v1/pages/{page_id}/proposals" },
+    proposal_list: { method: "GET", path: "/v1/pages/{page_id}/proposals", items: true },
     proposal_discard: { method: "POST", path: "/v1/pages/{page_id}/proposals/{proposal_id}/discard", idempotent: true },
   },
   model: {
@@ -223,7 +223,7 @@ export const COMMANDS = {
     sign_in: { method: "POST", path: "/v1/projects/{project_id}/auth/sign-in", appServer: true },
     token_refresh: { method: "POST", path: "/v1/projects/{project_id}/auth/token", appServer: true },
     sign_out: { method: "POST", path: "/v1/projects/{project_id}/auth/sign-out", userToken: true },
-    session_list: { method: "GET", path: "/v1/projects/{project_id}/auth/sessions", userToken: true },
+    session_list: { method: "GET", path: "/v1/projects/{project_id}/auth/sessions", items: true, userToken: true },
     session_revoke: { method: "DELETE", path: "/v1/projects/{project_id}/auth/sessions/{session_id}", userToken: true },
     user_get: { method: "GET", path: "/v1/projects/{project_id}/auth/user", userToken: true },
     jwks_get: { method: "GET", path: "/v1/projects/{project_id}/auth/.well-known/jwks.json", appServer: true },
@@ -233,17 +233,17 @@ export const COMMANDS = {
     user_update: { method: "PATCH", path: "/v1/projects/{project_id}/auth/users/{user_id}", idempotent: true },
     user_confirm: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/confirm", idempotent: true },
     user_email_send: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/email", idempotent: true },
-    user_session_list: { method: "GET", path: "/v1/projects/{project_id}/auth/users/{user_id}/sessions" },
+    user_session_list: { method: "GET", path: "/v1/projects/{project_id}/auth/users/{user_id}/sessions", items: true },
     user_session_revoke: { method: "DELETE", path: "/v1/projects/{project_id}/auth/users/{user_id}/sessions/{session_id}", idempotent: true },
     user_sign_out_everywhere: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/sign-out", idempotent: true },
-    sign_in_event_list: { method: "GET", path: "/v1/projects/{project_id}/auth/sign-ins" },
+    sign_in_event_list: { method: "GET", path: "/v1/projects/{project_id}/auth/sign-ins", items: true, more: { before: "id" } },
     sign_in_event_export: { method: "GET", path: "/v1/projects/{project_id}/auth/sign-ins/export" },
     user_delete: { method: "DELETE", path: "/v1/projects/{project_id}/auth/users/{user_id}", idempotent: true },
     settings_get: { method: "GET", path: "/v1/projects/{project_id}/auth/settings" },
     settings_update: { method: "POST", path: "/v1/projects/{project_id}/auth/settings", idempotent: true },
     email_send: { method: "POST", path: "/v1/projects/{project_id}/auth/email", appServer: true },
     email_usage_get: { method: "GET", path: "/v1/projects/{project_id}/auth/email-usage" },
-    email_suppression_list: { method: "GET", path: "/v1/projects/{project_id}/auth/email-suppressions" },
+    email_suppression_list: { method: "GET", path: "/v1/projects/{project_id}/auth/email-suppressions", items: true },
     email_suppression_add: { method: "POST", path: "/v1/projects/{project_id}/auth/email-suppressions", idempotent: true },
     email_suppression_remove: { method: "POST", path: "/v1/projects/{project_id}/auth/email-suppressions/remove", idempotent: true },
     sender_get: { method: "GET", path: "/v1/projects/{project_id}/auth/sender" },
@@ -275,21 +275,21 @@ export const COMMANDS = {
     list: { method: "GET", path: "/v1/runs", list: true },
     get: { method: "GET", path: "/v1/runs/{run_id}" },
     stop: { method: "POST", path: "/v1/runs/{run_id}/stop", idempotent: true },
-    approval_list: { method: "GET", path: "/v1/workspaces/{workspace_id}/approvals" },
+    approval_list: { method: "GET", path: "/v1/workspaces/{workspace_id}/approvals", items: true },
     deny: { method: "POST", path: "/v1/runs/{run_id}/deny", idempotent: true },
     resume: { method: "POST", path: "/v1/runs/{run_id}/resume", idempotent: true },
     follow_up: { method: "POST", path: "/v1/runs/{run_id}/follow-up", idempotent: true },
     undo: { method: "POST", path: "/v1/runs/{run_id}/undo", idempotent: true },
   },
   agent: {
-    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/agents" },
+    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/agents", items: true },
     get: { method: "GET", path: "/v1/agents/{agent_id}" },
     update: { method: "PATCH", path: "/v1/agents/{agent_id}", idempotent: true },
     pause: { method: "POST", path: "/v1/agents/{agent_id}/pause", idempotent: true },
     resume: { method: "POST", path: "/v1/agents/{agent_id}/resume", idempotent: true },
   },
   schedule: {
-    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/schedules" },
+    list: { method: "GET", path: "/v1/workspaces/{workspace_id}/schedules", items: true },
     create: { method: "POST", path: "/v1/workspaces/{workspace_id}/schedules", idempotent: true },
     update: { method: "PATCH", path: "/v1/schedules/{schedule_id}", idempotent: true },
     delete: { method: "DELETE", path: "/v1/schedules/{schedule_id}", idempotent: true },
@@ -324,26 +324,26 @@ export const COMMANDS = {
   status: {
     get: { method: "GET", path: "/v1/status" },
     version_get: { method: "GET", path: "/v1/version" },
-    incident_list: { method: "GET", path: "/v1/status/incidents" },
+    incident_list: { method: "GET", path: "/v1/status/incidents", items: true },
     incident_get: { method: "GET", path: "/v1/status/incidents/{incident_id}" },
   },
   deploy: {
     create: { method: "POST", path: "/v1/projects/{project_id}/deploys", idempotent: true },
-    list: { method: "GET", path: "/v1/projects/{project_id}/deploys" },
-    recent_list: { method: "GET", path: "/v1/workspaces/{workspace_id}/deploys" },
+    list: { method: "GET", path: "/v1/projects/{project_id}/deploys", items: true },
+    recent_list: { method: "GET", path: "/v1/workspaces/{workspace_id}/deploys", items: true },
     get: { method: "GET", path: "/v1/deploys/{deploy_id}" },
     rollback: { method: "POST", path: "/v1/deploys/{deploy_id}/rollback", idempotent: true },
     logs: { method: "GET", path: "/v1/deploys/{deploy_id}/logs" },
   },
   domain: {
     add: { method: "POST", path: "/v1/projects/{project_id}/domains", idempotent: true },
-    list: { method: "GET", path: "/v1/projects/{project_id}/domains" },
+    list: { method: "GET", path: "/v1/projects/{project_id}/domains", items: true },
     check: { method: "POST", path: "/v1/domains/{domain_id}/check", idempotent: true },
     remove: { method: "DELETE", path: "/v1/domains/{domain_id}", idempotent: true },
   },
   webhook: {
     endpoint_create: { method: "POST", path: "/v1/projects/{project_id}/webhooks", idempotent: true },
-    endpoint_list: { method: "GET", path: "/v1/projects/{project_id}/webhooks" },
+    endpoint_list: { method: "GET", path: "/v1/projects/{project_id}/webhooks", items: true },
     endpoint_update: { method: "PATCH", path: "/v1/webhooks/{endpoint_id}", idempotent: true },
     endpoint_delete: { method: "DELETE", path: "/v1/webhooks/{endpoint_id}", idempotent: true },
     delivery_list: { method: "GET", path: "/v1/projects/{project_id}/webhook-deliveries", list: true },
@@ -382,7 +382,7 @@ export interface Methods {
     /** A ready export's zip, as base64. Needs write access, since it holds every project's database: download it only when the person asks for the export itself. `GET /v1/workspaces/{workspace_id}/exports/{export_id}/download` */
     export_download(input: operations["workspace.export_download"]["parameters"]["path"], options?: RequestOptions): Promise<Blob>;
     /** List your workspaces and your role in each. `GET /v1/workspaces` */
-    list(input?: NonNullable<operations["workspace.list"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["workspace.list"]["responses"][200]["content"]["application/json"]>;
+    list(input?: NonNullable<operations["workspace.list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["workspace.list"]["responses"][200]["content"]["application/json"], operations["workspace.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Invite an email to a workspace you own. Pass on the invite link secret it answers, shown only once. `POST /v1/workspaces/{workspace_id}/invites` */
     member_invite(input: operations["workspace.member_invite"]["parameters"]["path"] & NonNullable<operations["workspace.member_invite"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["workspace.member_invite"]["responses"][200]["content"]["application/json"]>;
     /** Revoke an open invite to a workspace you own, by its id from workspace.member_list. `DELETE /v1/invites/{invite_id}` */
@@ -450,7 +450,7 @@ export interface Methods {
     /** Set a project's env var, encrypted at rest. A live server app is redeployed with it at once, without a rebuild, unless deploy is false. Setting several, pass deploy false on all but the last, so the app redeploys once. `POST /v1/projects/{project_id}/env` */
     set(input: operations["env.set"]["parameters"]["path"] & NonNullable<operations["env.set"]["requestBody"]>["content"]["application/json"], options?: RequestOptions): Promise<operations["env.set"]["responses"][200]["content"]["application/json"]>;
     /** List a project's env vars. Secrets show their name, never their value. `GET /v1/projects/{project_id}/env` */
-    list(input: operations["env.list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["env.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["env.list"]["parameters"]["path"], options?: RequestOptions): List<operations["env.list"]["responses"][200]["content"]["application/json"], operations["env.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Delete a project's env var by name. A live server app is redeployed without it, unless deploy is false; deploys made before keep their value for a rollback until the project is erased. `DELETE /v1/projects/{project_id}/env/{name}` */
     delete(input: operations["env.delete"]["parameters"]["path"] & NonNullable<operations["env.delete"]["parameters"]["query"]>, options?: WriteOptions): Promise<operations["env.delete"]["responses"][200]["content"]["application/json"]>;
     /** Undo a var's latest env.set: put back the value it replaced, or delete the var it created. A live server app is redeployed with that, unless deploy is false. `POST /v1/projects/{project_id}/env/{name}/restore` */
@@ -464,7 +464,7 @@ export interface Methods {
     /** Delete a project's upload and its file. source.list gives each upload's sha256. `DELETE /v1/projects/{project_id}/sources/{sha256}` */
     delete(input: operations["source.delete"]["parameters"]["path"], options?: WriteOptions): Promise<operations["source.delete"]["responses"][200]["content"]["application/json"]>;
     /** List a project's uploads of its code, newest first. An upload's sha256 is all deploy.create needs to build it. `GET /v1/projects/{project_id}/sources` */
-    list(input: operations["source.list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["source.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["source.list"]["parameters"]["path"], options?: RequestOptions): List<operations["source.list"]["responses"][200]["content"]["application/json"], operations["source.list"]["responses"][200]["content"]["application/json"][number]>;
     /** List the files in one of a project's uploads, by path. source.list or a deploy's source_sha256 gives the hash. `GET /v1/projects/{project_id}/sources/{sha256}/files` */
     file_list(input: operations["source.file_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["source.file_list"]["responses"][200]["content"]["application/json"]>;
     /** Read one file of a project's upload. Text of at most 256 KB comes back whole; a binary or longer file comes back as its kind and size only. `GET /v1/projects/{project_id}/sources/{sha256}/file` */
@@ -472,7 +472,7 @@ export interface Methods {
   };
   github: {
     /** List the GitHub repositories a workspace linked, which its members reach and gave Scaffold's GitHub App, for github.connect. A person links repositories in the console, in a project's GitHub settings; an empty list means none is linked yet, so send the person there. `GET /v1/workspaces/{workspace_id}/github/repositories` */
-    repository_list(input: operations["github.repository_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["github.repository_list"]["responses"][200]["content"]["application/json"]>;
+    repository_list(input: operations["github.repository_list"]["parameters"]["path"], options?: RequestOptions): List<operations["github.repository_list"]["responses"][200]["content"]["application/json"], operations["github.repository_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Connect a project to a GitHub repository, so each push to its branch deploys. Replaces the repository it followed. `POST /v1/projects/{project_id}/github` */
     connect(input: operations["github.connect"]["parameters"]["path"] & NonNullable<operations["github.connect"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["github.connect"]["responses"][200]["content"]["application/json"]>;
     /** Show a project's GitHub repository and branch, and its latest pushes with the deploy each started. `GET /v1/projects/{project_id}/github` */
@@ -502,7 +502,7 @@ export interface Methods {
     /** Paid plan: POST to a path of the project's live app on a cron schedule, waking it if asleep. Each fire runs once, signed by a Scaffold-Signature JWT the project's JWKS verifies. At most 2 fires run at once per project and 8 per workspace; times that pass while one waits show as one missed fire, and the newest runs. `POST /v1/projects/{project_id}/cron-jobs` */
     create(input: operations["cron.create"]["parameters"]["path"] & NonNullable<operations["cron.create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["cron.create"]["responses"][200]["content"]["application/json"]>;
     /** List a project's cron jobs with their next time and newest fires. `GET /v1/projects/{project_id}/cron-jobs` */
-    list(input: operations["cron.list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["cron.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["cron.list"]["parameters"]["path"], options?: RequestOptions): List<operations["cron.list"]["responses"][200]["content"]["application/json"], operations["cron.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Change a cron job's schedule, timezone or path, or pause and resume it. `PATCH /v1/cron-jobs/{cron_job_id}` */
     update(input: operations["cron.update"]["parameters"]["path"] & NonNullable<operations["cron.update"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["cron.update"]["responses"][200]["content"]["application/json"]>;
     /** Delete a cron job and its fires. It answers the job as it was. `DELETE /v1/cron-jobs/{cron_job_id}` */
@@ -520,7 +520,7 @@ export interface Methods {
     /** Start the next attempt of a test run once the last ended, of every file or the files named, then report it with test_run.report. A run reruns 19 times at most. `POST /v1/test-runs/{test_run_id}/reruns` */
     rerun(input: operations["test_run.rerun"]["parameters"]["path"] & NonNullable<operations["test_run.rerun"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["test_run.rerun"]["responses"][200]["content"]["application/json"]>;
     /** List a project's 20 newest test runs with their state and counts. `GET /v1/projects/{project_id}/test-runs` */
-    list(input: operations["test_run.list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["test_run.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["test_run.list"]["parameters"]["path"], options?: RequestOptions): List<operations["test_run.list"]["responses"][200]["content"]["application/json"], operations["test_run.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Get a test run with every test's result in each attempt, the agent's fix and the files it changed. `GET /v1/test-runs/{test_run_id}` */
     get(input: operations["test_run.get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["test_run.get"]["responses"][200]["content"]["application/json"]>;
     /** Delete a test run and every result it holds. `DELETE /v1/test-runs/{test_run_id}` */
@@ -542,13 +542,13 @@ export interface Methods {
     /** Create a token for a workspace, or a test one for your sandbox. Its secret is in this answer only: give it to the person once, or store it with env.set as a secret, and never repeat it later. `POST /v1/tokens` */
     create(input: NonNullable<operations["token.create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["token.create"]["responses"][200]["content"]["application/json"]>;
     /** List the tokens of a workspace, revoked ones included, without secrets. `GET /v1/tokens` */
-    list(input: NonNullable<operations["token.list"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["token.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: NonNullable<operations["token.list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["token.list"]["responses"][200]["content"]["application/json"], operations["token.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Revoke a token and every token it created, so their next request fails. A member may revoke only their own tokens, an owner any in the workspace. `DELETE /v1/tokens/{token_id}` */
     revoke(input: operations["token.revoke"]["parameters"]["path"], options?: WriteOptions): Promise<operations["token.revoke"]["responses"][200]["content"]["application/json"]>;
   };
   oauth: {
     /** List the OAuth apps you approved, and as an owner every app in your workspaces. `GET /v1/oauth/grants` */
-    grant_list(input?: Record<string, never>, options?: RequestOptions): Promise<operations["oauth.grant_list"]["responses"][200]["content"]["application/json"]>;
+    grant_list(input?: Record<string, never>, options?: RequestOptions): List<operations["oauth.grant_list"]["responses"][200]["content"]["application/json"], operations["oauth.grant_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Revoke an OAuth app you approved, or as an owner any app in your workspace, so its next request fails. oauth.grant_list gives each grant_id. `DELETE /v1/oauth/grants/{grant_id}` */
     grant_revoke(input: operations["oauth.grant_revoke"]["parameters"]["path"], options?: WriteOptions): Promise<operations["oauth.grant_revoke"]["responses"][200]["content"]["application/json"]>;
   };
@@ -556,7 +556,7 @@ export interface Methods {
     /** Show a workspace's credits: balance, held, available and the monthly cap. `GET /v1/workspaces/{workspace_id}/credits` */
     balance_get(input: operations["credit.balance_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["credit.balance_get"]["responses"][200]["content"]["application/json"]>;
     /** List a workspace's credit entries, newest first, 200 at a time, each agent run's entries naming the run. Pass the last entry's id as `before` for the next page. `GET /v1/workspaces/{workspace_id}/credits/ledger` */
-    ledger_list(input: operations["credit.ledger_list"]["parameters"]["path"] & NonNullable<operations["credit.ledger_list"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["credit.ledger_list"]["responses"][200]["content"]["application/json"]>;
+    ledger_list(input: operations["credit.ledger_list"]["parameters"]["path"] & NonNullable<operations["credit.ledger_list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["credit.ledger_list"]["responses"][200]["content"]["application/json"], operations["credit.ledger_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Set or remove a workspace's monthly spending cap. Owners only. Raising or removing the cap lets runs spend past the limit the owner chose, so change it only when the person asks. `POST /v1/workspaces/{workspace_id}/credits/cap` */
     cap_set(input: operations["credit.cap_set"]["parameters"]["path"] & NonNullable<operations["credit.cap_set"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["credit.cap_set"]["responses"][200]["content"]["application/json"]>;
     /** List the credit packs a top-up can buy, with their prices. `GET /v1/credits/packs` */
@@ -574,7 +574,7 @@ export interface Methods {
     /** Show a workspace's plan, Free or Paid: price, card, renewal or end, a failed renewal's fix-by date, withdrawal deadlines and any unpaid payment page. `GET /v1/workspaces/{workspace_id}/billing` */
     get(input: operations["billing.get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["billing.get"]["responses"][200]["content"]["application/json"]>;
     /** List what a workspace paid Scaffold, newest first: plan payments, top-ups and their refunds, each with its date, amount and what it paid for. `GET /v1/workspaces/{workspace_id}/billing/payments` */
-    payment_list(input: operations["billing.payment_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["billing.payment_list"]["responses"][200]["content"]["application/json"]>;
+    payment_list(input: operations["billing.payment_list"]["parameters"]["path"], options?: RequestOptions): List<operations["billing.payment_list"]["responses"][200]["content"]["application/json"], operations["billing.payment_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Show yearly and monthly Paid plan prices before tax, the credits each grants a month (null when it grants none), and the 14-day withdrawal charge per credit. `GET /v1/billing/prices` */
     prices_get(input?: Record<string, never>, options?: RequestOptions): Promise<operations["billing.prices_get"]["responses"][200]["content"]["application/json"]>;
     /** Open a Stripe payment page for the paid plan, yearly or monthly, which grants nothing before Stripe confirms. Owners only, on the free plan. `POST /v1/workspaces/{workspace_id}/billing/subscribe` */
@@ -592,7 +592,7 @@ export interface Methods {
   };
   change: {
     /** List what changed in a workspace, newest first, 100 at a time. Pass the last position you saw as after to catch up oldest first. Narrow it with words to find in each change and a from and to time. `GET /v1/workspaces/{workspace_id}/changes` */
-    list(input: operations["change.list"]["parameters"]["path"] & NonNullable<operations["change.list"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["change.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["change.list"]["parameters"]["path"] & NonNullable<operations["change.list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["change.list"]["responses"][200]["content"]["application/json"], operations["change.list"]["responses"][200]["content"]["application/json"][number]>;
     /** List the record versions one command made, before and after. `GET /v1/commands/{command_id}/changes` */
     command_get(input: operations["change.command_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["change.command_get"]["responses"][200]["content"]["application/json"]>;
     /** Export a workspace's changes as CSV. Owners only. `GET /v1/workspaces/{workspace_id}/changes/export` */
@@ -600,7 +600,7 @@ export interface Methods {
   };
   trash: {
     /** List what was deleted in a workspace and can still be restored, with the commands that restore it and, for an owner, erase it now. `GET /v1/workspaces/{workspace_id}/trash` */
-    list(input: operations["trash.list"]["parameters"]["path"] & NonNullable<operations["trash.list"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["trash.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["trash.list"]["parameters"]["path"] & NonNullable<operations["trash.list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["trash.list"]["responses"][200]["content"]["application/json"], operations["trash.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Owner only: erase an archived page or database now instead of after its 30 days, with its content and history, and a database with its records, fields and views. Relation fields of other databases lose their links to it. A deleted project is erased with project.erase. `POST /v1/trash/{id}/erase` */
     erase(input: operations["trash.erase"]["parameters"]["path"], options?: WriteOptions): Promise<operations["trash.erase"]["responses"][200]["content"]["application/json"]>;
   };
@@ -608,7 +608,7 @@ export interface Methods {
     /** Create a database, which keeps a Title field; add each field asked for with field.create. `POST /v1/workspaces/{workspace_id}/databases` */
     create(input: operations["database.create"]["parameters"]["path"] & NonNullable<operations["database.create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["database.create"]["responses"][200]["content"]["application/json"]>;
     /** List a workspace's databases with their fields and option ids. `GET /v1/workspaces/{workspace_id}/databases` */
-    list(input: operations["database.list"]["parameters"]["path"] & NonNullable<operations["database.list"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["database.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["database.list"]["parameters"]["path"] & NonNullable<operations["database.list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["database.list"]["responses"][200]["content"]["application/json"], operations["database.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Rename a database. `POST /v1/databases/{database_id}/rename` */
     rename(input: operations["database.rename"]["parameters"]["path"] & NonNullable<operations["database.rename"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["database.rename"]["responses"][200]["content"]["application/json"]>;
     /** Archive a database, hiding it from database.list unless include_archived. It is erased after 30 days, and relation fields lose their links to it. `POST /v1/databases/{database_id}/archive` */
@@ -654,7 +654,7 @@ export interface Methods {
     /** Restore archived records of one database in one command. `POST /v1/databases/{database_id}/records/bulk-restore` */
     bulk_restore(input: operations["record.bulk_restore"]["parameters"]["path"] & NonNullable<operations["record.bulk_restore"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["record.bulk_restore"]["responses"][200]["content"]["application/json"]>;
     /** List a record's versions, newest first, 100 at a time, each with who made it, its command_id and each changed field before and after. `GET /v1/records/{record_id}/history` */
-    history(input: operations["record.history"]["parameters"]["path"] & NonNullable<operations["record.history"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["record.history"]["responses"][200]["content"]["application/json"]>;
+    history(input: operations["record.history"]["parameters"]["path"] & NonNullable<operations["record.history"]["parameters"]["query"]>, options?: RequestOptions): List<operations["record.history"]["responses"][200]["content"]["application/json"], operations["record.history"]["responses"][200]["content"]["application/json"][number]>;
     /** Undo one command's record changes by its command_id. Refused as a conflict if any of its records changed since. Undoing an undo redoes it. `POST /v1/record-commands/{command_id}/undo` */
     undo(input: operations["record.undo"]["parameters"]["path"], options?: WriteOptions): Promise<operations["record.undo"]["responses"][200]["content"]["application/json"]>;
   };
@@ -680,7 +680,7 @@ export interface Methods {
     /** Save a view of a database. A board needs group_by, a timeline its dates, a sprint view its sprint source. `POST /v1/databases/{database_id}/views` */
     create(input: operations["view.create"]["parameters"]["path"] & NonNullable<operations["view.create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["view.create"]["responses"][200]["content"]["application/json"]>;
     /** List a database's views with their settings, oldest first. `GET /v1/databases/{database_id}/views` */
-    list(input: operations["view.list"]["parameters"]["path"] & NonNullable<operations["view.list"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["view.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["view.list"]["parameters"]["path"] & NonNullable<operations["view.list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["view.list"]["responses"][200]["content"]["application/json"], operations["view.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Replace a view's settings; its name stays. `POST /v1/views/{view_id}` */
     update(input: operations["view.update"]["parameters"]["path"] & NonNullable<operations["view.update"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["view.update"]["responses"][200]["content"]["application/json"]>;
     /** Rename a view. `POST /v1/views/{view_id}/rename` */
@@ -696,7 +696,7 @@ export interface Methods {
     /** Create a page in a workspace, or a record's body with record_id. `POST /v1/workspaces/{workspace_id}/pages` */
     create(input: operations["page.create"]["parameters"]["path"] & NonNullable<operations["page.create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["page.create"]["responses"][200]["content"]["application/json"]>;
     /** List a workspace's pages, oldest first, without blocks. `GET /v1/workspaces/{workspace_id}/pages` */
-    list(input: operations["page.list"]["parameters"]["path"] & NonNullable<operations["page.list"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["page.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["page.list"]["parameters"]["path"] & NonNullable<operations["page.list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["page.list"]["responses"][200]["content"]["application/json"], operations["page.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Read a page as Markdown, or with format blocks as blocks with stable ids, types, props, styled text and children, which page.edit targets. `GET /v1/pages/{page_id}` */
     get(input: operations["page.get"]["parameters"]["path"] & NonNullable<operations["page.get"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["page.get"]["responses"][200]["content"]["application/json"]>;
     /** Set a standalone page's title. A record's body has no title, since the record names it. `POST /v1/pages/{page_id}/rename` */
@@ -714,7 +714,7 @@ export interface Methods {
     /** Read a proposed rewrite of a page. While it is open it answers the page's blocks now and as accepting it would leave them, or that it is stale since a block it rewrites changed. `GET /v1/pages/{page_id}/proposals/{proposal_id}` */
     proposal_get(input: operations["page.proposal_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["page.proposal_get"]["responses"][200]["content"]["application/json"]>;
     /** List the proposed rewrites of a page that wait for a person, oldest first. `GET /v1/pages/{page_id}/proposals` */
-    proposal_list(input: operations["page.proposal_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["page.proposal_list"]["responses"][200]["content"]["application/json"]>;
+    proposal_list(input: operations["page.proposal_list"]["parameters"]["path"], options?: RequestOptions): List<operations["page.proposal_list"]["responses"][200]["content"]["application/json"], operations["page.proposal_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Discard a proposed rewrite of a page and leave the page as it is. It answers the proposal's ops, which page.propose takes to propose it again. `POST /v1/pages/{page_id}/proposals/{proposal_id}/discard` */
     proposal_discard(input: operations["page.proposal_discard"]["parameters"]["path"], options?: WriteOptions): Promise<operations["page.proposal_discard"]["responses"][200]["content"]["application/json"]>;
   };
@@ -736,7 +736,7 @@ export interface Methods {
     /** End the session of the app user's access token. `POST /v1/projects/{project_id}/auth/sign-out` */
     sign_out(input: operations["app_auth.sign_out"]["parameters"]["path"], options: RequestOptions & AppUserOptions): Promise<operations["app_auth.sign_out"]["responses"][200]["content"]["application/json"]>;
     /** List the app user's live sessions, marking the one of this access token. `GET /v1/projects/{project_id}/auth/sessions` */
-    session_list(input: operations["app_auth.session_list"]["parameters"]["path"], options: RequestOptions & AppUserOptions): Promise<operations["app_auth.session_list"]["responses"][200]["content"]["application/json"]>;
+    session_list(input: operations["app_auth.session_list"]["parameters"]["path"], options: RequestOptions & AppUserOptions): List<operations["app_auth.session_list"]["responses"][200]["content"]["application/json"], operations["app_auth.session_list"]["responses"][200]["content"]["application/json"][number]>;
     /** End one of the app user's sessions, like one on a lost device. `DELETE /v1/projects/{project_id}/auth/sessions/{session_id}` */
     session_revoke(input: operations["app_auth.session_revoke"]["parameters"]["path"], options: RequestOptions & AppUserOptions): Promise<operations["app_auth.session_revoke"]["responses"][200]["content"]["application/json"]>;
     /** Show the app user of the access token. `GET /v1/projects/{project_id}/auth/user` */
@@ -756,13 +756,13 @@ export interface Methods {
     /** Email an app user a password reset, or their unconfirmed address's confirmation again. At most one of each a minute, counted like the user's own requests: 3 auth emails an hour per address, and the workspace's monthly quota while the address is unproven. `POST /v1/projects/{project_id}/auth/users/{user_id}/email` */
     user_email_send(input: operations["app_auth.user_email_send"]["parameters"]["path"] & NonNullable<operations["app_auth.user_email_send"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["app_auth.user_email_send"]["responses"][200]["content"]["application/json"]>;
     /** List an app user's live sessions with the device and place each signed in from. `GET /v1/projects/{project_id}/auth/users/{user_id}/sessions` */
-    user_session_list(input: operations["app_auth.user_session_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_auth.user_session_list"]["responses"][200]["content"]["application/json"]>;
+    user_session_list(input: operations["app_auth.user_session_list"]["parameters"]["path"], options?: RequestOptions): List<operations["app_auth.user_session_list"]["responses"][200]["content"]["application/json"], operations["app_auth.user_session_list"]["responses"][200]["content"]["application/json"][number]>;
     /** End one of an app user's sessions. `DELETE /v1/projects/{project_id}/auth/users/{user_id}/sessions/{session_id}` */
     user_session_revoke(input: operations["app_auth.user_session_revoke"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.user_session_revoke"]["responses"][200]["content"]["application/json"]>;
     /** End every session of an app user. `POST /v1/projects/{project_id}/auth/users/{user_id}/sign-out` */
     user_sign_out_everywhere(input: operations["app_auth.user_sign_out_everywhere"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.user_sign_out_everywhere"]["responses"][200]["content"]["application/json"]>;
     /** List a project's app sign-in events of the last 90 days, newest first, 100 at a time: sign-ups, sign-ins, wrong passwords, locks, emails and sign-outs, with place and IP. `GET /v1/projects/{project_id}/auth/sign-ins` */
-    sign_in_event_list(input: operations["app_auth.sign_in_event_list"]["parameters"]["path"] & NonNullable<operations["app_auth.sign_in_event_list"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["app_auth.sign_in_event_list"]["responses"][200]["content"]["application/json"]>;
+    sign_in_event_list(input: operations["app_auth.sign_in_event_list"]["parameters"]["path"] & NonNullable<operations["app_auth.sign_in_event_list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["app_auth.sign_in_event_list"]["responses"][200]["content"]["application/json"], operations["app_auth.sign_in_event_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Owners only: download every app sign-in event a project keeps, the last 90 days, as JSON, newest first, with place and IP. `GET /v1/projects/{project_id}/auth/sign-ins/export` */
     sign_in_event_export(input: operations["app_auth.sign_in_event_export"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_auth.sign_in_event_export"]["responses"][200]["content"]["application/json"]>;
     /** Owners only: delete an app user. Their email, password and sign-in history are erased and every session ends. `DELETE /v1/projects/{project_id}/auth/users/{user_id}` */
@@ -776,7 +776,7 @@ export interface Methods {
     /** Show the emails a project's app queued this month, its workspace's total against the plan's monthly quota, and its hourly email.send limit. `GET /v1/projects/{project_id}/auth/email-usage` */
     email_usage_get(input: operations["app_auth.email_usage_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_auth.email_usage_get"]["responses"][200]["content"]["application/json"]>;
     /** List the addresses a project's app no longer emails, after a bounce, a spam complaint or by hand. `GET /v1/projects/{project_id}/auth/email-suppressions` */
-    email_suppression_list(input: operations["app_auth.email_suppression_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_auth.email_suppression_list"]["responses"][200]["content"]["application/json"]>;
+    email_suppression_list(input: operations["app_auth.email_suppression_list"]["parameters"]["path"], options?: RequestOptions): List<operations["app_auth.email_suppression_list"]["responses"][200]["content"]["application/json"], operations["app_auth.email_suppression_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Stop a project's app emailing an address: auth emails and email.send skip it. `POST /v1/projects/{project_id}/auth/email-suppressions` */
     email_suppression_add(input: operations["app_auth.email_suppression_add"]["parameters"]["path"] & NonNullable<operations["app_auth.email_suppression_add"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["app_auth.email_suppression_add"]["responses"][200]["content"]["application/json"]>;
     /** Let a project's app email a suppressed address again. `POST /v1/projects/{project_id}/auth/email-suppressions/remove` */
@@ -832,7 +832,7 @@ export interface Methods {
     /** Stop a running or waiting run. Its edits stay until run.undo. `POST /v1/runs/{run_id}/stop` */
     stop(input: operations["run.stop"]["parameters"]["path"], options?: WriteOptions): Promise<operations["run.stop"]["responses"][200]["content"]["application/json"]>;
     /** List the changes waiting for your approval: your runs', and every member's for a workspace owner. A person approves in the console; run.deny stops the run instead. `GET /v1/workspaces/{workspace_id}/approvals` */
-    approval_list(input: operations["run.approval_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["run.approval_list"]["responses"][200]["content"]["application/json"]>;
+    approval_list(input: operations["run.approval_list"]["parameters"]["path"], options?: RequestOptions): List<operations["run.approval_list"]["responses"][200]["content"]["application/json"], operations["run.approval_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Deny the change a run waits on and stop the run. `POST /v1/runs/{run_id}/deny` */
     deny(input: operations["run.deny"]["parameters"]["path"] & NonNullable<operations["run.deny"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["run.deny"]["responses"][202]["content"]["application/json"]>;
     /** Resume a run stopped by a person, a limit or its credits. `POST /v1/runs/{run_id}/resume` */
@@ -844,7 +844,7 @@ export interface Methods {
   };
   agent: {
     /** List a workspace's agents, their settings and whether each is paused or working. Which models agents may use and what they cost is model.list's answer. `GET /v1/workspaces/{workspace_id}/agents` */
-    list(input: operations["agent.list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["agent.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["agent.list"]["parameters"]["path"], options?: RequestOptions): List<operations["agent.list"]["responses"][200]["content"]["application/json"], operations["agent.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Read an agent: what it does, may do and asks before doing, and its settings. `GET /v1/agents/{agent_id}` */
     get(input: operations["agent.get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["agent.get"]["responses"][200]["content"]["application/json"]>;
     /** Owners only: change what an agent asks before doing, its default model or its monthly limit in millicredits. `PATCH /v1/agents/{agent_id}` */
@@ -856,7 +856,7 @@ export interface Methods {
   };
   schedule: {
     /** List a workspace's schedules, oldest first, with when each runs next. `GET /v1/workspaces/{workspace_id}/schedules` */
-    list(input: operations["schedule.list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["schedule.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["schedule.list"]["parameters"]["path"], options?: RequestOptions): List<operations["schedule.list"]["responses"][200]["content"]["application/json"], operations["schedule.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Paid plan: run an agent on a repeating time, as you. A run it cannot start, as while the agent is paused, is skipped. `POST /v1/workspaces/{workspace_id}/schedules` */
     create(input: operations["schedule.create"]["parameters"]["path"] & NonNullable<operations["schedule.create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["schedule.create"]["responses"][200]["content"]["application/json"]>;
     /** Change a schedule. Only its maker and owners may, and only its maker its prompt or agent, as it runs as them. `PATCH /v1/schedules/{schedule_id}` */
@@ -916,7 +916,7 @@ export interface Methods {
     /** Show which build of Scaffold answers: its git commit and when it was built. Needs no sign-in. `GET /v1/version` */
     version_get(input?: Record<string, never>, options?: RequestOptions): Promise<operations["status.version_get"]["responses"][200]["content"]["application/json"]>;
     /** List incidents and maintenance open in the last 90 days, newest first, with updates. Needs no sign-in. `GET /v1/status/incidents` */
-    incident_list(input?: NonNullable<operations["status.incident_list"]["parameters"]["query"]>, options?: RequestOptions): Promise<operations["status.incident_list"]["responses"][200]["content"]["application/json"]>;
+    incident_list(input?: NonNullable<operations["status.incident_list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["status.incident_list"]["responses"][200]["content"]["application/json"], operations["status.incident_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Show one incident or maintenance window with every update and any write-up. Needs no sign-in. `GET /v1/status/incidents/{incident_id}` */
     incident_get(input: operations["status.incident_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["status.incident_get"]["responses"][200]["content"]["application/json"]>;
   };
@@ -924,9 +924,9 @@ export interface Methods {
     /** Build a project's upload in isolation, a Go, Rust or Node app or a static site, and put it live once it serves. It needs only the sha256 source.upload or source.upload_files answered, or none for the newest upload. It answers the deploy queued, since a build takes minutes: say so, check deploy.get when the person asks rather than in a loop, and call its URL live only once deploy.get says live. The live deploy stays ready for deploy.rollback. A Go, Rust or Node app needs the Paid plan, listens on PORT and takes the env as it is now, plus DATABASE_URL; an optional release command runs first, after a dump of the database. Any earlier deploy of the project that is not live yet fails, so this one replaces it. package.json "scaffold": {"kind": "worker"} makes a Node app a worker: no web page, never sleeps, Paid only. `POST /v1/projects/{project_id}/deploys` */
     create(input: operations["deploy.create"]["parameters"]["path"] & NonNullable<operations["deploy.create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["deploy.create"]["responses"][200]["content"]["application/json"]>;
     /** List a project's deploys, newest first. `GET /v1/projects/{project_id}/deploys` */
-    list(input: operations["deploy.list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["deploy.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["deploy.list"]["parameters"]["path"], options?: RequestOptions): List<operations["deploy.list"]["responses"][200]["content"]["application/json"], operations["deploy.list"]["responses"][200]["content"]["application/json"][number]>;
     /** List the newest deploy of each project in a workspace, newest first, with its status, so one read shows where every project stands. `GET /v1/workspaces/{workspace_id}/deploys` */
-    recent_list(input: operations["deploy.recent_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["deploy.recent_list"]["responses"][200]["content"]["application/json"]>;
+    recent_list(input: operations["deploy.recent_list"]["parameters"]["path"], options?: RequestOptions): List<operations["deploy.recent_list"]["responses"][200]["content"]["application/json"], operations["deploy.recent_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Show a deploy and its status: queued, building, starting, live, superseded, rolled_back or failed with its reason. `GET /v1/deploys/{deploy_id}` */
     get(input: operations["deploy.get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["deploy.get"]["responses"][200]["content"]["application/json"]>;
     /** Undo a deploy.create: put an earlier deploy of the project back live, without a rebuild, and its database too with restore_database, which only an owner on the Paid plan may ask. A static site goes back on any plan, a Go, Rust or Node app needs the Paid plan. The deploy it replaces can be rolled back to in turn, and a deploy not yet live fails. While the database is put back, the project's address shows the maintenance page. `POST /v1/deploys/{deploy_id}/rollback` */
@@ -938,7 +938,7 @@ export interface Methods {
     /** Add a custom domain to a project's app. A Free workspace has 1 custom domain; more need the Paid plan. It waits for the DNS records it answers: a CNAME to Scaffold, or an A record at the apex, and a TXT record proving it is yours. Other projects' claims never block it, verified ones included: the project whose records verify the domain takes it from the rest, and a claim that never verifies expires after 7 days. `POST /v1/projects/{project_id}/domains` */
     add(input: operations["domain.add"]["parameters"]["path"] & NonNullable<operations["domain.add"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["domain.add"]["responses"][200]["content"]["application/json"]>;
     /** List a project's custom domains, oldest first, with where each stands, the DNS records it needs and when its certificate renews. `GET /v1/projects/{project_id}/domains` */
-    list(input: operations["domain.list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["domain.list"]["responses"][200]["content"]["application/json"]>;
+    list(input: operations["domain.list"]["parameters"]["path"], options?: RequestOptions): List<operations["domain.list"]["responses"][200]["content"]["application/json"], operations["domain.list"]["responses"][200]["content"]["application/json"][number]>;
     /** Check a custom domain's DNS now. Once it points at Scaffold with its TXT record it is verified: it serves the project's live deploy and gets its certificate on its first visit, other projects' unverified claims on it are removed, and one that held it verified goes back to waiting. A wrong or missing record is named with its fix. Scaffold rechecks verified domains daily: one whose records are gone 3 days goes back to waiting and stops serving. A verified domain whose records point away from Scaffold is marked so, with the problem found, and gets no new certificate until a check finds them pointing back. `POST /v1/domains/{domain_id}/check` */
     check(input: operations["domain.check"]["parameters"]["path"], options?: WriteOptions): Promise<operations["domain.check"]["responses"][200]["content"]["application/json"]>;
     /** Remove a custom domain from its project. The app stops answering there at once, its certificate is deleted within a day and never renewed, and any project can add it again with domain.add. Adding it back waits for its DNS check and a new certificate, so the address stays down until then: tell the person before removing a domain that serves. `DELETE /v1/domains/{domain_id}` */
@@ -948,7 +948,7 @@ export interface Methods {
     /** Register an https endpoint for a project's deploy and app user events. Each is POSTed signed, under an event id to dedupe by. The signing secret is shown once. `POST /v1/projects/{project_id}/webhooks` */
     endpoint_create(input: operations["webhook.endpoint_create"]["parameters"]["path"] & NonNullable<operations["webhook.endpoint_create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["webhook.endpoint_create"]["responses"][200]["content"]["application/json"]>;
     /** List a project's webhook endpoints, oldest first, without secrets. `GET /v1/projects/{project_id}/webhooks` */
-    endpoint_list(input: operations["webhook.endpoint_list"]["parameters"]["path"], options?: RequestOptions): Promise<operations["webhook.endpoint_list"]["responses"][200]["content"]["application/json"]>;
+    endpoint_list(input: operations["webhook.endpoint_list"]["parameters"]["path"], options?: RequestOptions): List<operations["webhook.endpoint_list"]["responses"][200]["content"]["application/json"], operations["webhook.endpoint_list"]["responses"][200]["content"]["application/json"][number]>;
     /** Change a webhook endpoint's URL or event types, or turn it off or on again. It keeps its signing secret. `PATCH /v1/webhooks/{endpoint_id}` */
     endpoint_update(input: operations["webhook.endpoint_update"]["parameters"]["path"] & NonNullable<operations["webhook.endpoint_update"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["webhook.endpoint_update"]["responses"][200]["content"]["application/json"]>;
     /** Delete a webhook endpoint with its signing secret and delivery log. Nothing more is posted to it. `DELETE /v1/webhooks/{endpoint_id}` */

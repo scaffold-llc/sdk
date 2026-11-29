@@ -20,8 +20,20 @@ const takesHeader = (operation, name) => (operation.parameters ?? []).some((para
 /** Whether the call acts as the app user whose access token it carries. */
 const asAppUser = (operation) => (operation.security ?? []).some((scheme) => "appUserAuth" in scheme);
 
+// The reads that answer a bare array a page at a time: each input field that asks for the next
+// page, and the field of the last item it takes. One with two reads on the way its input asks.
+const MORE = {
+  "credit.ledger_list": { before: "id" },
+  "change.list": { before: "position", after: "position" },
+  "trash.list": { before: "position" },
+  "record.history": { before_version: "version" },
+  "app_auth.sign_in_event_list": { before: "id" },
+};
+const PAGING_FIELD = /^(before|after|starting_after|cursor|offset)(_|$)/;
+
 const write = (name, text) => writeFileSync(new URL(name, generated), foldDocs(HEADER + text));
 const schemaAt = (ref) => spec.components.schemas[ref.split("/").pop()];
+const resolved = (schema) => (schema?.$ref ? resolved(schemaAt(schema.$ref)) : schema);
 
 /** Whether a body must be sent: it has required fields, or a shape this can't see through. */
 function needsBody(schema) {
@@ -73,6 +85,18 @@ function method(command) {
   // Reads paged by `starting_after` and `limit` answer a page of `data` with its `next_cursor`.
   const fieldNames = (command.fields ?? []).map((field) => field.name);
   const list = Boolean(json) && command.read && fieldNames.includes("starting_after") && fieldNames.includes("limit");
+  // Every other read that answers an array is walked item by item too, and page by page where MORE says how.
+  const items = command.read && resolved(json)?.type === "array";
+  const more = MORE[command.name];
+  if (more) {
+    const item = resolved(resolved(json)?.items);
+    const gone = Object.entries(more).filter(([field, from]) => !items || !fieldNames.includes(field) || !item?.properties?.[from]);
+    if (gone.length) throw new Error(`${command.name} no longer pages by ${gone.map(([field, from]) => `${field} from its last item's ${from}`).join(" or ")}`);
+    delete MORE[command.name];
+  } else if (items && fieldNames.some((name) => PAGING_FIELD.test(name))) {
+    throw new Error(`${command.name} answers an array and takes ${fieldNames.filter((name) => PAGING_FIELD.test(name)).join(", ")}: say in MORE how its next page is asked for, or for await would stop at its first`);
+  }
+  const paging = `${list ? ", list: true" : ""}${items ? ", items: true" : ""}${more ? `, more: { ${Object.entries(more).map(([field, from]) => `${field}: "${from}"`).join(", ")} }` : ""}`;
   const idempotent = parameters.some((parameter) => parameter.in === "header" && parameter.name === "Idempotency-Key");
   const appServer = takesHeader(operation, APP_SECRET);
   const userToken = asAppUser(operation);
@@ -86,8 +110,8 @@ function method(command) {
   return {
     resource,
     action,
-    route: `{ method: "${method}", path: "${path}"${list ? ", list: true" : ""}${zip ? `, zip: "${zip[0]}"` : ""}${idempotent ? ", idempotent: true" : ""}${appServer ? ", appServer: true" : ""}${userToken ? ", userToken: true" : ""} }`,
-    signature: `    /** ${doc} */\n    ${action}(${args}): ${list ? `List<${answer}, ${answer}["data"][number]>` : `Promise<${answer}>`};`,
+    route: `{ method: "${method}", path: "${path}"${paging}${zip ?`, zip: "${zip[0]}"` : ""}${idempotent ? ", idempotent: true" : ""}${appServer ? ", appServer: true" : ""}${userToken ? ", userToken: true" : ""} }`,
+    signature: `    /** ${doc} */\n    ${action}(${args}): ${list ? `List<${answer}, ${answer}["data"][number]>` : items ? `List<${answer}, ${answer}[number]>` : `Promise<${answer}>`};`,
   };
 }
 
@@ -106,6 +130,8 @@ for (const command of catalog.commands.filter((command) => command.audience === 
   if (!resources.has(built.resource)) resources.set(built.resource, []);
   resources.get(built.resource).push(built);
 }
+
+if (Object.keys(MORE).length) throw new Error(`MORE names ${Object.keys(MORE).join(", ")}, which the SDK has no method for`);
 
 const codes = [...new Set(catalog.errors.map((error) => error.type))];
 write(
