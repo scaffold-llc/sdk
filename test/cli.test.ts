@@ -111,6 +111,15 @@ test("logs reads the newest deploy's output, rollback puts a deploy back, and a 
   expect(lines).toEqual(["plan_required: plan_required happened (err_1)"]);
 });
 
+test("logs --search and --errors keep the matching lines, and say so when none match", async () => {
+  answers.push([{ id: "dpl_2" }], { lines: [{ at: "2026-11-29T01:00:00Z", text: "Payment failed: card declined", error: true }], next: 1, done: false }, { lines: [], next: 1, done: false });
+  expect(await run(["logs", "--project", "prj_1", "--search", "payment failed", "--errors"], out)).toBe(0);
+  expect(await run(["logs", "dpl_2", "--search", "timeout", "--range", "24h"], out)).toBe(0);
+
+  expect(sent.map(({ call }) => call)).toEqual(["GET /v1/projects/prj_1/deploys", "GET /v1/deploys/dpl_2/logs?kind=runtime&search=payment+failed&errors=true", "GET /v1/deploys/dpl_2/logs?kind=runtime&range=24h&search=timeout"]);
+  expect(lines).toEqual(["2026-11-29T01:00:00Z Payment failed: card declined", 'No line holds "timeout" in the last 24h']);
+});
+
 test("sql asks the project's database the query and prints its rows as a table, saying when it answers more", async () => {
   answers.push({ project_id: "prj_1", columns: ["id", "email"], rows: [["1", "ada@pinecrest.dev"], ["22", null]], has_more: true });
   expect(await run(["sql", "select id, email from users", "--project", "prj_1"], out)).toBe(0);

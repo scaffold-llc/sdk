@@ -23,6 +23,8 @@ const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a tok
   --release <command>  deploy: run this before the deploy goes live, like "npx prisma migrate deploy"
   --build              logs: the build's steps instead of the app's output
   --range <range>      logs: only the last 15m, 1h, 24h or 7d
+  --search <text>      logs: only the lines that hold this text, ignoring case
+  --errors             logs: only the lines marked as an error
   --restore-database   rollback: put the database back too
   --plain              env set: not a secret, so env.list shows the value
   --no-deploy          env set: leave the change for the next deploy
@@ -34,7 +36,9 @@ const OPTIONS = {
   workspace: { type: "string" },
   release: { type: "string" },
   range: { type: "string" },
+  search: { type: "string" },
   build: { type: "boolean" },
+  errors: { type: "boolean" },
   "restore-database": { type: "boolean" },
   plain: { type: "boolean" },
   "no-deploy": { type: "boolean" },
@@ -130,8 +134,11 @@ export async function run(args: string[], out: (line: string) => void): Promise<
     async logs() {
       const deploy_id = rest[0] ?? (await scaffold.deploy.list({ project_id: await projectOf(values.project, ".") }))[0]?.id;
       if (!deploy_id) throw new TypeError("The project has no deploy yet: run `scaffold deploy`");
-      const page = await scaffold.deploy.logs({ deploy_id, kind: values.build ? "build" : "runtime", range: values.range as "15m" | "1h" | "24h" | "7d" | undefined });
+      const search = typeof values.search === "string" ? values.search : undefined;
+      const errors = values.errors === true ? true : undefined;
+      const page = await scaffold.deploy.logs({ deploy_id, kind: values.build ? "build" : "runtime", range: values.range as "15m" | "1h" | "24h" | "7d" | undefined, search, errors });
       for (const line of page.lines) say(line.at ? `${line.at} ${line.text}` : line.text);
+      if (page.lines.length === 0 && (search !== undefined || errors)) say(`No ${errors ? "error " : ""}line${search === undefined ? "" : ` holds "${search}"`}${values.range ? ` in the last ${values.range}` : ""}`);
       return [page, true];
     },
     async sql() {
