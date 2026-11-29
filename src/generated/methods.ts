@@ -695,7 +695,7 @@ export interface Methods {
     move(input: operations["task.move"]["parameters"]["path"] & NonNullable<operations["task.move"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["task.move"]["responses"][200]["content"]["application/json"]>;
   };
   view: {
-    /** Save a view of a database. A board needs group_by, a timeline its dates, a sprint view its sprint source. `POST /v1/databases/{database_id}/views` */
+    /** Save a view of a database. A board needs group_by, a timeline or calendar timeline, a sprint view sprint. `POST /v1/databases/{database_id}/views` */
     create(input: operations["view.create"]["parameters"]["path"] & NonNullable<operations["view.create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["view.create"]["responses"][200]["content"]["application/json"]>;
     /** List a database's views with their settings, oldest first. `GET /v1/databases/{database_id}/views` */
     list(input: operations["view.list"]["parameters"]["path"] & NonNullable<operations["view.list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["view.list"]["responses"][200]["content"]["application/json"], operations["view.list"]["responses"][200]["content"]["application/json"][number]>;
@@ -707,7 +707,7 @@ export interface Methods {
     archive(input: operations["view.archive"]["parameters"]["path"], options?: WriteOptions): Promise<operations["view.archive"]["responses"][200]["content"]["application/json"]>;
     /** Restore an archived view. `POST /v1/views/{view_id}/restore` */
     restore(input: operations["view.restore"]["parameters"]["path"], options?: WriteOptions): Promise<operations["view.restore"]["responses"][200]["content"]["application/json"]>;
-    /** Page a view's records as its settings show them: a board column by group, a timeline from and to, my tasks for you, or the current sprint's records with that sprint. `GET /v1/views/{view_id}/records` */
+    /** Page a view's records as its settings show them: a board column by group, a timeline or calendar from and to, my tasks for you, or the current sprint's records with that sprint. `GET /v1/views/{view_id}/records` */
     record_list(input: operations["view.record_list"]["parameters"]["path"] & NonNullable<operations["view.record_list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["view.record_list"]["responses"][200]["content"]["application/json"], operations["view.record_list"]["responses"][200]["content"]["application/json"]["data"][number]>;
   };
   page: {

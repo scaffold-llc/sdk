@@ -3450,7 +3450,7 @@ export interface paths {
         /** @description List a database's views with their settings, oldest first. */
         get: operations["view.list"];
         put?: never;
-        /** @description Save a view of a database. A board needs group_by, a timeline its dates, a sprint view its sprint source. */
+        /** @description Save a view of a database. A board needs group_by, a timeline or calendar timeline, a sprint view sprint. */
         post: operations["view.create"];
         delete?: never;
         options?: never;
@@ -3533,7 +3533,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Page a view's records as its settings show them: a board column by group, a timeline from and to, my tasks for you, or the current sprint's records with that sprint. */
+        /** @description Page a view's records as its settings show them: a board column by group, a timeline or calendar from and to, my tasks for you, or the current sprint's records with that sprint. */
         get: operations["view.record_list"];
         put?: never;
         post?: never;
@@ -11560,7 +11560,7 @@ export interface components {
             secret: boolean;
             set_at: string;
         };
-        /** @description What a view shows: a `record.query` query plus what its kind needs. */
+        /** @description A `record.query` query plus what the view's kind needs. */
         Settings: {
             /**
              * @description Up to 20 conditions every record of the view meets.
@@ -11568,23 +11568,23 @@ export interface components {
              */
             filter?: components["schemas"]["Condition"][];
             /**
-             * @description A select or person field to group by; a board's columns need a select.
+             * @description A select or person field; a board needs a select.
              * @default null
              */
             group_by?: components["schemas"]["FieldId"] | null;
             kind: components["schemas"]["ViewKind"];
             /**
-             * @description As `record.query` takes it. A timeline orders by its start date when omitted.
+             * @description As `record.query` takes it. Dated views order by start date when omitted.
              * @default null
              */
             sort?: components["schemas"]["Sort"] | null;
             /**
-             * @description Where a sprint view finds its sprints.
+             * @description For a sprint view.
              * @default null
              */
             sprint?: components["schemas"]["SprintSource"] | null;
             /**
-             * @description A timeline's date fields.
+             * @description For a timeline or calendar.
              * @default null
              */
             timeline?: components["schemas"]["Span"] | null;
@@ -11747,15 +11747,15 @@ export interface components {
             /** @description How the person uploading it came in, like the OAuth app of their assistant. */
             via: components["schemas"]["ChangeVia"];
         };
-        /** @description Date fields of the view's database: when a record starts and, if it lasts, ends. */
+        /** @description Date fields: when a record starts and, if it lasts, ends. */
         Span: {
             /** @default null */
             end_field_id?: components["schemas"]["FieldId"] | null;
             start_field_id: components["schemas"]["FieldId"];
         };
         /**
-         * @description Sprints are records of another database with start and end dates, linked by a relation field.
-         *     The current one holds today; when several do, the latest to start.
+         * @description Sprints are records of another database with start and end dates. The current one holds
+         *     today, or the latest to start of several.
          */
         SprintSource: {
             end_field_id: components["schemas"]["FieldId"];
@@ -12812,7 +12812,7 @@ export interface components {
             workspace_id: components["schemas"]["WorkspaceId"];
         };
         ViewId: string;
-        ViewKind: "table" | "board" | "my_tasks" | "sprint" | "timeline";
+        ViewKind: "table" | "board" | "my_tasks" | "sprint" | "timeline" | "calendar";
         ViewPage: {
             data: components["schemas"]["DatabaseRecord"][];
             has_more: boolean;
