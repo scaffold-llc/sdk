@@ -233,6 +233,7 @@ export const COMMANDS = {
     user_unlock: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/unlock", idempotent: true },
     user_update: { method: "PATCH", path: "/v1/projects/{project_id}/auth/users/{user_id}", idempotent: true },
     user_confirm: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/confirm", idempotent: true },
+    user_roles_set: { method: "PUT", path: "/v1/projects/{project_id}/auth/users/{user_id}/roles", idempotent: true },
     user_email_send: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/email", idempotent: true },
     user_session_list: { method: "GET", path: "/v1/projects/{project_id}/auth/users/{user_id}/sessions", items: true },
     user_session_revoke: { method: "DELETE", path: "/v1/projects/{project_id}/auth/users/{user_id}/sessions/{session_id}", idempotent: true },
@@ -742,13 +743,13 @@ export interface Methods {
     session_list(input: operations["app_auth.session_list"]["parameters"]["path"], options: RequestOptions & AppUserOptions): List<operations["app_auth.session_list"]["responses"][200]["content"]["application/json"], operations["app_auth.session_list"]["responses"][200]["content"]["application/json"][number]>;
     /** End one of the app user's sessions, like one on a lost device. `DELETE /v1/projects/{project_id}/auth/sessions/{session_id}` */
     session_revoke(input: operations["app_auth.session_revoke"]["parameters"]["path"], options: RequestOptions & AppUserOptions): Promise<operations["app_auth.session_revoke"]["responses"][200]["content"]["application/json"]>;
-    /** Show the app user of the access token. `GET /v1/projects/{project_id}/auth/user` */
+    /** Show the app user of the access token, with their roles. `GET /v1/projects/{project_id}/auth/user` */
     user_get(input: operations["app_auth.user_get"]["parameters"]["path"], options: RequestOptions & AppUserOptions): Promise<operations["app_auth.user_get"]["responses"][200]["content"]["application/json"]>;
     /** The public keys that verify a project's access tokens, as a JWKS. `GET /v1/projects/{project_id}/auth/.well-known/jwks.json` */
     jwks_get(input: operations["app_auth.jwks_get"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_auth.jwks_get"]["responses"][200]["content"]["application/json"]>;
-    /** List a project's app users in id order, a page at a time, with their status, last sign-in and live sessions, filtered by name or email and status. Counts the matches and all users. `GET /v1/projects/{project_id}/auth/users` */
+    /** List a project's app users in id order, a page at a time, with their status, roles, last sign-in and live sessions, filtered by name or email, status and role. Counts the matches and all users. `GET /v1/projects/{project_id}/auth/users` */
     user_list(input: operations["app_auth.user_list"]["parameters"]["path"] & NonNullable<operations["app_auth.user_list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["app_auth.user_list"]["responses"][200]["content"]["application/json"], operations["app_auth.user_list"]["responses"][200]["content"]["application/json"]["data"][number]>;
-    /** Show one app user: status, lock end, sign-up, last sign-in, sign-in methods and, while unconfirmed, when they are deleted. `GET /v1/projects/{project_id}/auth/users/{user_id}` */
+    /** Show one app user: status, roles, lock end, sign-up, last sign-in, sign-in methods and, while unconfirmed, when they are deleted. `GET /v1/projects/{project_id}/auth/users/{user_id}` */
     user_show(input: operations["app_auth.user_show"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_auth.user_show"]["responses"][200]["content"]["application/json"]>;
     /** Owners only: end the 15-minute lock five wrong passwords put on an app user's email. `POST /v1/projects/{project_id}/auth/users/{user_id}/unlock` */
     user_unlock(input: operations["app_auth.user_unlock"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.user_unlock"]["responses"][200]["content"]["application/json"]>;
@@ -756,6 +757,8 @@ export interface Methods {
     user_update(input: operations["app_auth.user_update"]["parameters"]["path"] & NonNullable<operations["app_auth.user_update"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["app_auth.user_update"]["responses"][200]["content"]["application/json"]>;
     /** Owners only: mark an app user's email confirmed without their confirmation, for an address you know is theirs. Scaffold then keeps them and the password they signed up with signs them in. The history records who did it. `POST /v1/projects/{project_id}/auth/users/{user_id}/confirm` */
     user_confirm(input: operations["app_auth.user_confirm"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.user_confirm"]["responses"][200]["content"]["application/json"]>;
+    /** Owners only: give an app user their roles, like admin or pro, replacing the ones they had. Every access token carries them as its roles claim, and app_auth.user_get answers them, so the app checks a role without a lookup. Tokens the user holds keep their old roles until they refresh, within the hour. Run it again with the old roles to undo it. `PUT /v1/projects/{project_id}/auth/users/{user_id}/roles` */
+    user_roles_set(input: operations["app_auth.user_roles_set"]["parameters"]["path"] & NonNullable<operations["app_auth.user_roles_set"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["app_auth.user_roles_set"]["responses"][200]["content"]["application/json"]>;
     /** Email an app user a password reset, or their unconfirmed address's confirmation again. At most one of each a minute, counted like the user's own requests: 3 auth emails an hour per address, and the workspace's monthly quota while the address is unproven. `POST /v1/projects/{project_id}/auth/users/{user_id}/email` */
     user_email_send(input: operations["app_auth.user_email_send"]["parameters"]["path"] & NonNullable<operations["app_auth.user_email_send"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["app_auth.user_email_send"]["responses"][200]["content"]["application/json"]>;
     /** List an app user's live sessions with the device and place each signed in from. `GET /v1/projects/{project_id}/auth/users/{user_id}/sessions` */

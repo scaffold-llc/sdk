@@ -79,7 +79,8 @@ test("verifyAccessToken answers who an access token of this project is for, read
   };
 
   // With no authUrl or SCAFFOLD_AUTH_URL, the project's own address issues its tokens.
-  await expect(verifyAccessToken(await token(), { projectId: "prj_7" })).resolves.toEqual(user);
+  await expect(verifyAccessToken(await token(), { projectId: "prj_7" })).resolves.toEqual({ ...user, roles: [] });
+  await expect(verifyAccessToken(await token({ roles: ["pro"] }), { projectId: "prj_7" })).resolves.toMatchObject({ roles: ["pro"] });
   vi.stubEnv("SCAFFOLD_PROJECT_ID", "prj_7");
   vi.stubEnv("SCAFFOLD_AUTH_URL", authUrl);
   await expect(verifyAccessToken(`Bearer ${await token()}`)).resolves.toMatchObject({ sub: "usr_1", email: "grace@example.com" });

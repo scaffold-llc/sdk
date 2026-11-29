@@ -3944,7 +3944,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Show the app user of the access token. */
+        /** @description Show the app user of the access token, with their roles. */
         get: operations["app_auth.user_get"];
         put?: never;
         post?: never;
@@ -3978,7 +3978,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List a project's app users in id order, a page at a time, with their status, last sign-in and live sessions, filtered by name or email and status. Counts the matches and all users. */
+        /** @description List a project's app users in id order, a page at a time, with their status, roles, last sign-in and live sessions, filtered by name or email, status and role. Counts the matches and all users. */
         get: operations["app_auth.user_list"];
         put?: never;
         post?: never;
@@ -3995,7 +3995,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Show one app user: status, lock end, sign-up, last sign-in, sign-in methods and, while unconfirmed, when they are deleted. */
+        /** @description Show one app user: status, roles, lock end, sign-up, last sign-in, sign-in methods and, while unconfirmed, when they are deleted. */
         get: operations["app_auth.user_show"];
         put?: never;
         post?: never;
@@ -4052,6 +4052,23 @@ export interface paths {
         put?: never;
         /** @description Owners only: mark an app user's email confirmed without their confirmation, for an address you know is theirs. Scaffold then keeps them and the password they signed up with signs them in. The history records who did it. */
         post: operations["app_auth.user_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/users/{user_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Owners only: give an app user their roles, like admin or pro, replacing the ones they had. Every access token carries them as its roles claim, and app_auth.user_get answers them, so the app checks a role without a lookup. Tokens the user holds keep their old roles until they refresh, within the hour. Run it again with the old roles to undo it. */
+        put: operations["app_auth.user_roles_set"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6927,6 +6944,11 @@ export interface components {
             id: components["schemas"]["AppUserId"];
             name?: string | null;
             project_id: components["schemas"]["ProjectId"];
+            /**
+             * @description What the project's owners let them do, like `admin`, in name order. Their access tokens
+             *     carry the same list as the `roles` claim.
+             */
+            roles: string[];
         };
         /** @description The body half of `app_auth.user_update`. A field left out stays as it is. */
         AppUserChanges: {
@@ -6955,6 +6977,11 @@ export interface components {
             /** @description When the lock after wrong passwords ends, while it lasts. */
             locked_until?: string | null;
             name?: string | null;
+            /**
+             * @description The roles `app_auth.user_roles_set` gave them, in name order. Their access tokens carry
+             *     the same list as the `roles` claim.
+             */
+            roles: string[];
             /** @description Every way their sessions signed in. */
             sign_in_methods: components["schemas"]["AppSignInMethod"][];
             status: components["schemas"]["AppUserStatus"];
@@ -6981,6 +7008,8 @@ export interface components {
             name?: string | null;
             /** @description None for a user who never set a password and signs in by emailed link or code. */
             password?: components["schemas"]["AppUserPasswordHash"] | null;
+            /** @description The roles `app_auth.user_roles_set` gave them, in name order. */
+            roles: string[];
         };
         AppUserId: string;
         /** @description Refuses unknown fields like the other pages, so none reads as another through `Output`. */
@@ -7034,6 +7063,14 @@ export interface components {
              */
             version: number;
         };
+        /** @description The body half of `app_auth.user_roles_set`. */
+        AppUserRoles: {
+            /**
+             * @description The user's roles from now on, replacing the ones they had. At most 10, each 1 to 32
+             *     lowercase letters, digits, `_` or `-`, starting with a letter. An empty list clears them.
+             */
+            roles: string[];
+        };
         /** @description One live session of a user, with the device and place it signed in from. */
         AppUserSession: {
             /** @description Like `Safari`. None when its User-Agent named no browser Scaffold knows. */
@@ -7066,6 +7103,8 @@ export interface components {
             /** Format: int64 */
             live_sessions: number;
             name?: string | null;
+            /** @description The roles `app_auth.user_roles_set` gave them, in name order. */
+            roles: string[];
             status: components["schemas"]["AppUserStatus"];
         };
         AppUserUnlocked: {
@@ -27039,6 +27078,8 @@ export interface operations {
             query?: {
                 /** @description 1 to 100, 20 when omitted. */
                 limit?: number;
+                /** @description Only users who have this role. */
+                role?: string;
                 /** @description Only users whose name or email contains it. */
                 search?: string;
                 /** @description The `next_cursor` from the previous page. */
@@ -27384,6 +27425,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppUserConfirmed"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.user_roles_set": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+                user_id: components["schemas"]["AppUserId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.user_roles_set`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppUserRoles"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppUser"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */

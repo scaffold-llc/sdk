@@ -118,6 +118,7 @@ export type AppUserExported = components["schemas"]["AppUserExported"];
 export type AppUserId = components["schemas"]["AppUserId"];
 export type AppUserPage = components["schemas"]["AppUserPage"];
 export type AppUserPasswordHash = components["schemas"]["AppUserPasswordHash"];
+export type AppUserRoles = components["schemas"]["AppUserRoles"];
 export type AppUserSession = components["schemas"]["AppUserSession"];
 export type AppUserSignedOut = components["schemas"]["AppUserSignedOut"];
 export type AppUserStatus = components["schemas"]["AppUserStatus"];

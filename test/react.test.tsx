@@ -33,7 +33,7 @@ function session(accessToken: string, expiresIn = 3600): AppSession {
     expires_at: Math.floor(Date.now() / 1000) + expiresIn,
     refresh_token: `sar_${accessToken}`,
     session_id: "ase_01jbz6c4e6g8j0k2m4n6p8r0s2",
-    user: { id: "usr_01jbz6d5f7h9k1m3n5q7s9t1v3", project_id: PROJECT, email: "ada@pinecrest.example", name: "Ada", email_confirmed_at: "2026-11-04T09:30:00Z", created_at: "2026-11-04T09:30:00Z" },
+    user: { id: "usr_01jbz6d5f7h9k1m3n5q7s9t1v3", project_id: PROJECT, email: "ada@pinecrest.example", name: "Ada", email_confirmed_at: "2026-11-04T09:30:00Z", created_at: "2026-11-04T09:30:00Z", roles: [] },
   };
 }
 

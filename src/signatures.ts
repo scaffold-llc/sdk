@@ -113,6 +113,8 @@ export interface AccessTokenClaims {
   email: string;
   /** `authenticated` for a signed-in user. */
   role: string;
+  /** The roles the project's owners gave the user with `app_auth.user_roles_set`, like `admin` or `pro`. Empty when they have none. */
+  roles: string[];
   /** The session the token belongs to, which `app_auth.sign_out` ends. */
   session_id: string;
   /** Unix seconds the token stops working at: trade the refresh token for a new pair with `app_auth.token_refresh`. */
@@ -155,7 +157,8 @@ export async function verifyAccessToken(token: string | null | undefined, option
   if (!projectId) throw new TypeError("verifyAccessToken needs projectId, or SCAFFOLD_PROJECT_ID, which every deployed app gets");
   const authUrl = options.authUrl ?? env?.SCAFFOLD_AUTH_URL ?? `https://scaffold.llc/v1/projects/${projectId}/auth`;
   const claims = await verifyJwt((token ?? "").replace(/^Bearer +/i, ""), authUrl, projectId, "the access token");
-  return claims as unknown as AccessTokenClaims;
+  // Tokens leave the roles claim out while the user has none.
+  return { roles: [], ...claims } as unknown as AccessTokenClaims;
 }
 
 const KEYS_MAX_AGE_MS = 10 * 60_000;
