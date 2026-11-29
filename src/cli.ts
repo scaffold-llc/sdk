@@ -17,6 +17,8 @@ const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a tok
   scaffold skills <assistant>      Write the skills that teach claude, codex, copilot, cursor or devin to deploy, debug and launch here. Needs no token
 
   --project <id>       The project. deploy remembers it in the folder's .scaffold/project.json for later commands there
+  --new <name>         deploy: make a project with this name first, in place of --project
+  --workspace <id>     deploy --new: the workspace to make it in, when the token sees several
   --release <command>  deploy: run this before the deploy goes live, like "npx prisma migrate deploy"
   --build              logs: the build's steps instead of the app's output
   --range <range>      logs: only the last 15m, 1h, 24h or 7d
@@ -27,6 +29,8 @@ const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a tok
 
 const OPTIONS = {
   project: { type: "string" },
+  new: { type: "string" },
+  workspace: { type: "string" },
   release: { type: "string" },
   range: { type: "string" },
   build: { type: "boolean" },
@@ -75,12 +79,28 @@ export async function run(args: string[], out: (line: string) => void): Promise<
   };
   const scaffold = new Scaffold();
 
+  /** A new project named `name`, in the workspace `--workspace` names or the token's only one. */
+  async function newProject(name: string): Promise<string> {
+    let workspace_id = values.workspace;
+    if (typeof workspace_id !== "string") {
+      const workspaces = await scaffold.workspace.list();
+      if (workspaces.length !== 1) throw new TypeError(`The token sees ${workspaces.length} workspaces: say which with --workspace <id>, one of ${workspaces.map(({ workspace }) => `${workspace.id} (${workspace.name})`).join(", ")}`);
+      workspace_id = workspaces[0]!.workspace.id;
+    }
+    const project = await scaffold.project.create({ workspace_id, name });
+    say(`Made project ${project.name}, ${project.id}`);
+    return project.id;
+  }
+
   /** Each command's answer, and whether it did what was asked. */
   const commands: Record<string, () => Promise<[answer: unknown, done: boolean]>> = {
     async deploy() {
       const folder = rest[0] ?? ".";
-      const project_id = await projectOf(values.project, folder);
+      if (values.new !== undefined && values.project !== undefined) throw new TypeError("Deploy to --project or make one with --new, not both");
+      const remembered = typeof values.new === "string" ? undefined : await projectOf(values.project, folder);
       const { archive, files, leftOut } = await zipFolder(folder);
+      // Made only once the folder zipped, so a wrong folder leaves no empty project behind.
+      const project_id = remembered ?? (await newProject(values.new as string));
       say(`Uploading ${files.length} files from ${folder}, ${size(archive.length)} zipped`);
       if (leftOut.length) say(`Left out ${leftOut.join(", ")}: set those values with scaffold env set`);
       const upload = await scaffold.source.upload({ project_id, archive });

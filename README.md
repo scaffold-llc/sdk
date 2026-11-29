@@ -111,10 +111,11 @@ Run it again within 24 hours and its idempotency keys answer the same board and 
 The package has a `scaffold` command, so a folder ships without a script. With `SCAFFOLD_TOKEN` set, in your app's folder:
 
 ```bash
-npx @scaffold-llc/sdk deploy --project prj_...
+npx @scaffold-llc/sdk deploy --new pinecrest   # makes the project pinecrest first
+npx @scaffold-llc/sdk deploy --project prj_... # or deploys to one you have
 ```
 
-It zips the folder, uploads it, deploys it and prints the build's steps until the app is live, then its address. It exits 0 only when the deploy went live, so a CI step fails when the build does. `deploy` takes a folder, the current one by default, and remembers the project in that folder's `.scaffold/project.json`, so later commands there need no `--project`:
+It zips the folder, uploads it, deploys it and prints the build's steps until the app is live, then its address. It exits 0 only when the deploy went live, so a CI step fails when the build does. `--new` makes the project in the token's workspace, or in the one `--workspace <id>` names when the token sees several. `deploy` takes a folder, the current one by default, and remembers the project in that folder's `.scaffold/project.json`, so later commands there need no `--project`:
 
 ```bash
 npx @scaffold-llc/sdk projects   # the projects the token can see, with their ids

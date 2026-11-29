@@ -53,6 +53,25 @@ test("deploy zips the folder, deploys the upload, follows the build to its live 
   expect(JSON.parse(await readFile(join(dir, ".scaffold/project.json"), "utf8"))).toEqual({ project_id: "prj_1" });
 });
 
+test("deploy --new makes the project in the token's only workspace once the folder zipped, then deploys to it and remembers it", async () => {
+  answers.push([{ workspace: { id: "ws_1", name: "Pinecrest" } }], { id: "prj_9", name: "pinecrest-app" }, { sha256: "ab12" }, { id: "dpl_1", status: "queued" }, { lines: [], next: 0, done: true }, { id: "dpl_1", status: "live", url: "https://pinecrest-app.scaffold.host" });
+  expect(await run(["deploy", dir, "--new", "pinecrest-app"], out)).toBe(0);
+
+  expect(sent.slice(0, 3)).toEqual([
+    { call: "GET /v1/workspaces", body: undefined },
+    { call: "POST /v1/projects", body: { workspace_id: "ws_1", name: "pinecrest-app" } },
+    { call: "PUT /v1/projects/prj_9/sources", body: expect.any(Uint8Array) },
+  ]);
+  expect(lines).toContain("Made project pinecrest-app, prj_9");
+  expect(JSON.parse(await readFile(join(dir, ".scaffold/project.json"), "utf8"))).toEqual({ project_id: "prj_9" });
+
+  sent = [];
+  answers.push([{ workspace: { id: "ws_1", name: "Pinecrest" } }, { workspace: { id: "ws_2", name: "Side" } }]);
+  expect(await run(["deploy", dir, "--new", "another"], out)).toBe(2);
+  expect(lines.at(-1)).toContain("--workspace <id>, one of ws_1 (Pinecrest), ws_2 (Side)");
+  expect(sent.map(({ call }) => call)).toEqual(["GET /v1/workspaces"]);
+});
+
 test("a deploy that fails exits 1 with its reason, and --json prints the deploy alone", async () => {
   const deploy = { id: "dpl_1", status: "failed", failure: "npm run build exited with 1", url: "https://pinecrest.scaffold.host" };
   answers.push({ sha256: "ab12" }, { id: "dpl_1", status: "queued" }, { lines: [{ text: "Installing", error: false }], next: 1, done: true }, deploy);
