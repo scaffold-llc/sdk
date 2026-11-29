@@ -22,6 +22,15 @@
       "files": [{ "path": "user-button/user-button.tsx", "type": "registry:component", "target": "@components/scaffold/user-button.tsx" }]
     },
     {
+      "name": "user-profile",
+      "type": "registry:component",
+      "title": "Account page",
+      "description": "The signed-in user's account: name and email, a password change, and every place they are signed in, each with Sign out.",
+      "dependencies": ["@scaffold-llc/sdk"],
+      "registryDependencies": ["button", "card", "input", "label"],
+      "files": [{ "path": "user-profile/user-profile.tsx", "type": "registry:component", "target": "@components/scaffold/user-profile.tsx" }]
+    },
+    {
       "name": "pricing-table",
       "type": "registry:component",
       "title": "Pricing table",

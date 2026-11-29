@@ -12,7 +12,7 @@ export function Button({ variant = "primary", block, type = "button", ...rest }:
 }
 
 /** An action that reads as a link: a button, or an anchor when it has somewhere to go. */
-export function TextLink({ href, children, ...button }: { href?: string; disabled?: boolean; onClick?: () => void; children: ReactNode }) {
+export function TextLink({ href, children, ...button }: { href?: string; disabled?: boolean; onClick?: () => void; "aria-label"?: string; children: ReactNode }) {
   if (href !== undefined) {
     return (
       <a className="scaffold-link" href={href}>

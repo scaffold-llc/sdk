@@ -1,5 +1,5 @@
 import { ScaffoldError } from "../client.js";
-import type { AppEmailPurpose, AppEmailQueued, AppSession, AppUser } from "../generated/types.js";
+import type { AppEmailPurpose, AppEmailQueued, AppSession, AppSessionId, AppSessionInfo, AppUser } from "../generated/types.js";
 import { appUserCall, type AppUserCommand, type AppUserInput } from "./request.js";
 
 /** Where the session is kept between visits. `localStorage` has this shape. */
@@ -125,10 +125,15 @@ export class AppAuth {
   readonly passwordReset = async (input: Fields<"app_auth.password_reset">): Promise<AppSession> => this.#begin(await this.#call("app_auth.password_reset", input));
 
   /** Change the signed-in user's password, given the current one. Their other sessions end. */
-  readonly passwordChange = async (input: Fields<"app_auth.password_change">): Promise<AppUser> => {
-    const token = await this.getToken();
-    if (token === null) throw new TypeError("passwordChange needs a signed-in user");
-    return this.#call("app_auth.password_change", input, token);
+  readonly passwordChange = async (input: Fields<"app_auth.password_change">): Promise<AppUser> => this.#call("app_auth.password_change", input, await this.#userToken("passwordChange"));
+
+  /** Every place the signed-in user is signed in, marking this browser's session as `current`. */
+  readonly sessionList = async (): Promise<AppSessionInfo[]> => this.#call("app_auth.session_list", {}, await this.#userToken("sessionList"));
+
+  /** End one of the signed-in user's sessions, like one on a lost device. Ending this browser's own signs out here. */
+  readonly sessionRevoke = async (sessionId: AppSessionId): Promise<void> => {
+    if (sessionId === this.#snapshot.session?.session_id) return this.signOut();
+    await this.#call("app_auth.session_revoke", { session_id: sessionId }, await this.#userToken("sessionRevoke"));
   };
 
   /** End the session here and at Scaffold. It ends here even when Scaffold cannot be reached. */
@@ -153,6 +158,12 @@ export class AppAuth {
 
   #call<Command extends AppUserCommand>(command: Command, fields: Fields<Command>, accessToken?: string) {
     return appUserCall(this.#baseUrl, command, { ...fields, project_id: this.#projectId } as unknown as AppUserInput<Command>, accessToken);
+  }
+
+  async #userToken(method: string): Promise<string> {
+    const token = await this.getToken();
+    if (token === null) throw new TypeError(`${method} needs a signed-in user`);
+    return token;
   }
 
   /** A person signed in, which settles whatever the link that opened the page left. */

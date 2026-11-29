@@ -1,5 +1,5 @@
 export { ScaffoldError } from "../client.js";
-export type { AppEmailPurpose, AppSession, AppUser, RealtimeEvent, StoredFile } from "../generated/types.js";
+export type { AppEmailPurpose, AppSession, AppSessionId, AppSessionInfo, AppUser, RealtimeEvent, StoredFile } from "../generated/types.js";
 export type { AppAuthOptions, AuthSnapshot, SessionStorage } from "./auth.js";
 export { LiveList, useChannel, useLive, type Live, type LiveListProps, type LiveOptions } from "./live.js";
 export { readable as errorMessage } from "./parts.js";
@@ -8,3 +8,4 @@ export { ScaffoldProvider, SignedIn, SignedOut, useAuth, useSession, useUser, ty
 export { SignIn, SignUp, type SignInProps, type SignUpProps } from "./sign_in.js";
 export { FileUpload, type FileUploadProps } from "./upload.js";
 export { UserButton, type UserButtonProps } from "./user_button.js";
+export { UserProfile, type UserProfileProps } from "./user_profile.js";

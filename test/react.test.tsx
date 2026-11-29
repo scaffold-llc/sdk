@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CheckoutButton, CustomerPortalButton, FileUpload, LiveList, PricingTable, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, useChannel, UserButton, type AppSession, type Auth, type RealtimeEvent } from "../src/react/index.js";
+import { CheckoutButton, CustomerPortalButton, FileUpload, LiveList, PricingTable, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, useChannel, UserButton, UserProfile, type AppSession, type Auth, type RealtimeEvent } from "../src/react/index.js";
 
 const PROJECT = "prj_01jbz6b3d5f7h9k1m3n5q7s9t1";
 const KEY = `scaffold.auth.${PROJECT}`;
@@ -293,6 +293,46 @@ test("the user button shows who is signed in and signs them out", async () => {
   await screen.findByText("signed out");
   expect(sent).toEqual([{ method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: undefined }]);
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+const SESSIONS = [
+  { id: "ase_01older", current: false, started_at: "2026-11-01T08:00:00Z" },
+  { id: session("mine").session_id, current: true, started_at: "2026-11-20T08:00:00Z" },
+  { id: "ase_01newer", current: false, started_at: "2026-11-25T08:00:00Z" },
+];
+
+test("the account card lists where the user is signed in, this browser first, and signs out another place or this one", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  answers.push(json(SESSIONS));
+  page(<UserProfile />);
+  await screen.findByText("This browser");
+  fireEvent.click(screen.getAllByRole("button", { name: /^Sign out the session/ })[0]!);
+  await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(2));
+  press("Sign out");
+  await waitFor(() => expect(screen.queryByRole("heading", { name: "Account" })).toBeNull());
+  expect(sent).toEqual([
+    { method: "GET", url: `${AUTH}/sessions`, authorization: "Bearer mine", body: undefined },
+    { method: "DELETE", url: `${AUTH}/sessions/ase_01newer`, authorization: "Bearer mine", body: undefined },
+    { method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: undefined },
+  ]);
+});
+
+test("a password change says the user's other sessions ended, and lists where they are signed in again", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  answers.push(json(SESSIONS));
+  page(<UserProfile />);
+  await screen.findByText("This browser");
+  fill("Current password", "correct horse battery");
+  fill("New password", "another horse battery");
+  answers.push(json(session("mine").user), json([SESSIONS[1]]));
+  press("Change password");
+  await screen.findByText("Your password is changed, and you are signed out everywhere else.");
+  await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
+  expect(sent.slice(1)).toEqual([
+    { method: "POST", url: `${AUTH}/password`, authorization: "Bearer mine", body: { current_password: "correct horse battery", password: "another horse battery" } },
+    { method: "GET", url: `${AUTH}/sessions`, authorization: "Bearer mine", body: undefined },
+  ]);
+  expect(screen.getByLabelText("Current password")).toHaveProperty("value", "");
 });
 
 test("the checkout button asks the app's server for the price's page as the user, and goes there", async () => {
