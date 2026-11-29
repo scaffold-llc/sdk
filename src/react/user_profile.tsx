@@ -1,78 +1,173 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import type { AppSessionInfo } from "../generated/types.js";
+import { ConfirmDialog } from "./confirm_dialog.js";
 import { Button, Field, Notice, readable, TextLink } from "./parts.js";
 import { useAuth, useRoot } from "./provider.js";
 
 export interface UserProfileProps {
+  /** Where the email that sets a password links back to: a page that renders this, allowed by the project's auth settings. Left out, it is this page. */
+  redirectTo?: string;
   className?: string;
 }
 
-/** The signed-in user's account: who they are, a password change, and every place they are signed in, each of which they can sign out. It renders nothing for anyone else. */
-export function UserProfile({ className }: UserProfileProps) {
+/** The signed-in user's account: their name, their password, every place they are signed in, each of which they can sign out, and deleting the account. It renders nothing for anyone else. */
+export function UserProfile({ redirectTo, className }: UserProfileProps) {
   const root = useRoot("UserProfile", "scaffold-card", className);
   const { user } = useAuth();
-  // A password change ends the user's other sessions, so the list loads again after one.
+  // A new password ends the user's other sessions, so the list loads again after one.
   const [changes, setChanges] = useState(0);
   if (!user) return null;
   return (
     <div {...root} data-wide="">
       <h2 className="scaffold-title">Account</h2>
       <dl className="scaffold-facts">
-        {user.name && (
-          <>
-            <dt>Name</dt>
-            <dd>{user.name}</dd>
-          </>
-        )}
         <dt>Email</dt>
         <dd>{user.email}</dd>
       </dl>
-      <PasswordChange onChanged={() => setChanges((count) => count + 1)} />
+      <NameChange name={user.name ?? ""} />
+      <PasswordChange redirectTo={redirectTo} onChanged={() => setChanges((count) => count + 1)} />
       <Sessions key={changes} />
+      <DeleteAccount />
     </div>
   );
 }
 
-function PasswordChange({ onChanged }: { onChanged: () => void }) {
-  const { passwordChange } = useAuth();
-  const heading = useId();
+/** One form's submit: whether it waits, why it failed, and whether it went through. */
+function useAttempt() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const [changed, setChanged] = useState(false);
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
+  const [done, setDone] = useState(false);
+  const run = async (task: () => Promise<unknown>) => {
     setBusy(true);
     setFailure(null);
-    setChanged(false);
+    setDone(false);
     try {
-      await passwordChange({ current_password: String(fields.get("current_password")), password: String(fields.get("password")) });
-      form.reset();
-      setChanged(true);
-      onChanged();
+      await task();
+      setDone(true);
     } catch (caught) {
       setFailure(caught);
     } finally {
       setBusy(false);
     }
   };
+  return { busy, failure, done, run };
+}
+
+function NameChange({ name }: { name: string }) {
+  const { accountUpdate } = useAuth();
+  const heading = useId();
+  const { busy, failure, done, run } = useAttempt();
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const typed = String(new FormData(event.currentTarget).get("name")).trim();
+    void run(() => accountUpdate({ name: typed }));
+  };
+
+  return (
+    <section className="scaffold-section" aria-labelledby={heading}>
+      <h3 className="scaffold-subtitle" id={heading}>
+        Profile
+      </h3>
+      <form className="scaffold-form" onSubmit={submit}>
+        <Field label="Name" name="name" autoComplete="name" maxLength={100} defaultValue={name} />
+        {failure !== null && <Notice tone="danger">{readable(failure)}</Notice>}
+        {done && <Notice tone="success">Your name is saved.</Notice>}
+        <Button type="submit" variant="secondary" block disabled={busy}>
+          Save
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+function PasswordChange({ redirectTo, onChanged }: { redirectTo?: string; onChanged: () => void }) {
+  const { user, recoveryToken, passwordChange, passwordReset, emailSend } = useAuth();
+  const heading = useId();
+  const change = useAttempt();
+  const email = useAttempt();
+
+  // The email below sets a password: its link opens this page with a token, which the new password goes with.
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const password = String(fields.get("password"));
+    void change.run(async () => {
+      if (recoveryToken !== null) await passwordReset({ token: recoveryToken, password });
+      else await passwordChange({ current_password: String(fields.get("current_password")), password });
+      form.reset();
+      onChanged();
+    });
+  };
+  const sendLink = () => email.run(() => emailSend({ email: user!.email, purpose: "recovery", redirect_to: redirectTo ?? window.location.origin + window.location.pathname }));
 
   return (
     <section className="scaffold-section" aria-labelledby={heading}>
       <h3 className="scaffold-subtitle" id={heading}>
         Password
       </h3>
-      <form className="scaffold-form" onSubmit={(event) => void submit(event)}>
-        <Field label="Current password" name="current_password" type="password" autoComplete="current-password" required />
+      <form className="scaffold-form" onSubmit={submit}>
+        {recoveryToken === null && <Field label="Current password" name="current_password" type="password" autoComplete="current-password" required />}
         <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={10} required hint="At least 10 characters." />
-        {failure !== null && <Notice tone="danger">{readable(failure)}</Notice>}
-        {changed && <Notice tone="success">Your password is changed, and you are signed out everywhere else.</Notice>}
-        <Button type="submit" variant="secondary" block disabled={busy}>
-          Change password
+        {change.failure !== null && <Notice tone="danger">{readable(change.failure)}</Notice>}
+        {change.done && <Notice tone="success">Your password is changed, and you are signed out everywhere else.</Notice>}
+        <Button type="submit" variant="secondary" block disabled={change.busy}>
+          {recoveryToken === null ? "Change password" : "Set password"}
         </Button>
       </form>
+      {recoveryToken === null && (
+        <p className="scaffold-text">
+          No password yet, or forgot it?{" "}
+          <TextLink disabled={email.busy} onClick={() => void sendLink()}>
+            Email me a link to set one
+          </TextLink>
+        </p>
+      )}
+      {email.failure !== null && <Notice tone="danger">{readable(email.failure)}</Notice>}
+      {email.done && recoveryToken === null && <Notice tone="success">Check your email: its link brings you back here to set a password.</Notice>}
+    </section>
+  );
+}
+
+function DeleteAccount() {
+  const { accountDelete } = useAuth();
+  const heading = useId();
+  const [asking, setAsking] = useState(false);
+  const [password, setPassword] = useState("");
+  const answer = (open: boolean) => {
+    setAsking(open);
+    if (!open) setPassword("");
+  };
+
+  return (
+    <section className="scaffold-section" aria-labelledby={heading}>
+      <h3 className="scaffold-subtitle" id={heading}>
+        Delete account
+      </h3>
+      <p className="scaffold-text">Erases your account and signs you out everywhere. It cannot be undone.</p>
+      <Button variant="danger" block onClick={() => setAsking(true)}>
+        Delete account
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={answer}
+        title="Delete your account?"
+        description="Your email, password and sign-ins are erased for good."
+        confirmLabel="Delete account"
+        danger
+        onConfirm={() => accountDelete({ current_password: password || null })}
+      >
+        <Field
+          label="Password"
+          name="current_password"
+          type="password"
+          autoComplete="current-password"
+          hint="Leave it empty if you sign in only with an emailed link or Google."
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+      </ConfirmDialog>
     </section>
   );
 }

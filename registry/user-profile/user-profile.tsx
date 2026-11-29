@@ -10,13 +10,15 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 export interface UserProfileProps {
+  /** Where the email that sets a password links back to: a page that renders this, allowed by the project's auth settings. Left out, it is this page. */
+  redirectTo?: string;
   className?: string;
 }
 
-/** The signed-in user's account: who they are, a password change, and every place they are signed in, each of which they can sign out. It renders nothing for anyone else. */
-export function UserProfile({ className }: UserProfileProps) {
+/** The signed-in user's account: their name, their password, every place they are signed in, each of which they can sign out, and deleting the account. It renders nothing for anyone else. */
+export function UserProfile({ redirectTo, className }: UserProfileProps) {
   const { user } = useAuth();
-  // A password change ends the user's other sessions, so the list loads again after one.
+  // A new password ends the user's other sessions, so the list loads again after one.
   const [changes, setChanges] = useState(0);
   if (!user) return null;
   return (
@@ -26,70 +28,165 @@ export function UserProfile({ className }: UserProfileProps) {
       </CardHeader>
       <CardContent className="grid gap-6">
         <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
-          {user.name && (
-            <>
-              <dt className="text-muted-foreground">Name</dt>
-              <dd className="break-words">{user.name}</dd>
-            </>
-          )}
           <dt className="text-muted-foreground">Email</dt>
           <dd className="break-words">{user.email}</dd>
         </dl>
-        <PasswordChange onChanged={() => setChanges((count) => count + 1)} />
+        <NameChange name={user.name ?? ""} />
+        <PasswordChange redirectTo={redirectTo} onChanged={() => setChanges((count) => count + 1)} />
         <Sessions key={changes} />
+        <DeleteAccount />
       </CardContent>
     </Card>
   );
 }
 
-function PasswordChange({ onChanged }: { onChanged: () => void }) {
-  const { passwordChange } = useAuth();
-  const heading = useId();
+/** One form's submit: whether it waits, why it failed, and whether it went through. */
+function useAttempt() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const [changed, setChanged] = useState(false);
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
+  const [done, setDone] = useState(false);
+  const run = async (task: () => Promise<unknown>) => {
     setBusy(true);
     setFailure(null);
-    setChanged(false);
+    setDone(false);
     try {
-      await passwordChange({ current_password: String(fields.get("current_password")), password: String(fields.get("password")) });
-      form.reset();
-      setChanged(true);
-      onChanged();
+      await task();
+      setDone(true);
     } catch (caught) {
       setFailure(caught);
     } finally {
       setBusy(false);
     }
   };
+  return { busy, failure, done, run };
+}
+
+function NameChange({ name }: { name: string }) {
+  const { accountUpdate } = useAuth();
+  const heading = useId();
+  const { busy, failure, done, run } = useAttempt();
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const typed = String(new FormData(event.currentTarget).get("name")).trim();
+    void run(() => accountUpdate({ name: typed }));
+  };
+
+  return (
+    <section className="grid gap-4 border-t pt-6" aria-labelledby={heading}>
+      <h3 id={heading} className="text-sm font-semibold">
+        Profile
+      </h3>
+      <form className="grid gap-4" onSubmit={submit}>
+        <Field label="Name" name="name" autoComplete="name" maxLength={100} defaultValue={name} />
+        <Failure failure={failure} />
+        {done && (
+          <p role="status" className="text-sm">
+            Your name is saved.
+          </p>
+        )}
+        <Button type="submit" variant="outline" disabled={busy}>
+          Save
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+function PasswordChange({ redirectTo, onChanged }: { redirectTo?: string; onChanged: () => void }) {
+  const { user, recoveryToken, passwordChange, passwordReset, emailSend } = useAuth();
+  const heading = useId();
+  const change = useAttempt();
+  const email = useAttempt();
+
+  // The email below sets a password: its link opens this page with a token, which the new password goes with.
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const password = String(fields.get("password"));
+    void change.run(async () => {
+      if (recoveryToken !== null) await passwordReset({ token: recoveryToken, password });
+      else await passwordChange({ current_password: String(fields.get("current_password")), password });
+      form.reset();
+      onChanged();
+    });
+  };
+  const sendLink = () => email.run(() => emailSend({ email: user!.email, purpose: "recovery", redirect_to: redirectTo ?? window.location.origin + window.location.pathname }));
 
   return (
     <section className="grid gap-4 border-t pt-6" aria-labelledby={heading}>
       <h3 id={heading} className="text-sm font-semibold">
         Password
       </h3>
-      <form className="grid gap-4" onSubmit={(event) => void submit(event)}>
-        <Field label="Current password" name="current_password" type="password" autoComplete="current-password" required />
+      <form className="grid gap-4" onSubmit={submit}>
+        {recoveryToken === null && <Field label="Current password" name="current_password" type="password" autoComplete="current-password" required />}
         <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={10} required hint="At least 10 characters." />
-        {failure !== null && (
-          <p role="alert" className="text-destructive text-sm">
-            {errorMessage(failure)}
-          </p>
-        )}
-        {changed && (
+        <Failure failure={change.failure} />
+        {change.done && (
           <p role="status" className="text-sm">
             Your password is changed, and you are signed out everywhere else.
           </p>
         )}
-        <Button type="submit" variant="outline" disabled={busy}>
-          Change password
+        <Button type="submit" variant="outline" disabled={change.busy}>
+          {recoveryToken === null ? "Change password" : "Set password"}
         </Button>
       </form>
+      {recoveryToken === null && (
+        <p className="text-muted-foreground text-sm">
+          No password yet, or forgot it?{" "}
+          <Button variant="link" className="h-auto p-0" disabled={email.busy} onClick={() => void sendLink()}>
+            Email me a link to set one
+          </Button>
+        </p>
+      )}
+      <Failure failure={email.failure} />
+      {email.done && recoveryToken === null && (
+        <p role="status" className="text-sm">
+          Check your email: its link brings you back here to set a password.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function DeleteAccount() {
+  const { accountDelete } = useAuth();
+  const heading = useId();
+  const [asking, setAsking] = useState(false);
+  const { busy, failure, run } = useAttempt();
+
+  // Once deleted, the user is signed out and this card renders nothing.
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const password = String(new FormData(event.currentTarget).get("current_password"));
+    void run(() => accountDelete({ current_password: password || null }));
+  };
+
+  return (
+    <section className="grid gap-4 border-t pt-6" aria-labelledby={heading}>
+      <h3 id={heading} className="text-sm font-semibold">
+        Delete account
+      </h3>
+      <p className="text-muted-foreground text-sm">Erases your account and signs you out everywhere. It cannot be undone.</p>
+      {asking ? (
+        <form className="grid gap-4" onSubmit={submit}>
+          <Field label="Password" name="current_password" type="password" autoComplete="current-password" autoFocus hint="Leave it empty if you sign in only with an emailed link or Google." />
+          <Failure failure={failure} />
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setAsking(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="destructive" disabled={busy}>
+              Delete my account
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Button variant="destructive" className="justify-self-start" onClick={() => setAsking(true)}>
+          Delete account
+        </Button>
+      )}
     </section>
   );
 }
@@ -130,11 +227,7 @@ function Sessions() {
       <h3 id={heading} className="text-sm font-semibold">
         Where you are signed in
       </h3>
-      {failure !== null && (
-        <p role="alert" className="text-destructive text-sm">
-          {errorMessage(failure)}
-        </p>
-      )}
+      <Failure failure={failure} />
       {sessions === undefined &&
         (failure === null ? (
           <p className="text-muted-foreground text-sm">Loading...</p>
@@ -162,6 +255,15 @@ function Sessions() {
         </ul>
       )}
     </section>
+  );
+}
+
+function Failure({ failure }: { failure: unknown }) {
+  if (failure === null) return null;
+  return (
+    <p role="alert" className="text-destructive text-sm">
+      {errorMessage(failure)}
+    </p>
   );
 }
 

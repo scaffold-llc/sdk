@@ -4,13 +4,15 @@ import { useAuth, useRoot } from "./provider.js";
 export interface UserButtonProps {
   /** The edge of the button its menu lines up with. */
   align?: "start" | "end";
-  /** Your own rows above Sign out, each with the class `scaffold-menu-item`, like a link to the account page. */
+  /** The page with the user's `<UserProfile />`, which an Account row links to. */
+  profileUrl?: string;
+  /** Your own rows above Sign out, each with the class `scaffold-menu-item`. */
   children?: ReactNode;
   className?: string;
 }
 
 /** The signed-in user as a round button, which opens a menu with who they are and Sign out. It renders nothing for anyone else. */
-export function UserButton({ align = "end", children, className }: UserButtonProps) {
+export function UserButton({ align = "end", profileUrl, children, className }: UserButtonProps) {
   const root = useRoot("UserButton", "scaffold-user", className);
   const { user, signOut } = useAuth();
   const [open, setOpen] = useState(false);
@@ -57,6 +59,11 @@ export function UserButton({ align = "end", children, className }: UserButtonPro
             {user.name && <span className="scaffold-menu-name">{user.name}</span>}
             <span className={user.name ? "scaffold-menu-email" : "scaffold-menu-name"}>{user.email}</span>
           </div>
+          {profileUrl !== undefined && (
+            <a className="scaffold-menu-item" href={profileUrl}>
+              Account
+            </a>
+          )}
           {children}
           <button type="button" className="scaffold-menu-item" onClick={() => void signOut()}>
             Sign out

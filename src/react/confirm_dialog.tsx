@@ -8,6 +8,8 @@ export interface ConfirmDialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: ReactNode;
+  /** Fields the confirmation takes, like a password, between the description and the buttons. The first takes focus. */
+  children?: ReactNode;
   /** What the confirm button says, like `Delete note`. */
   confirmLabel?: string;
   cancelLabel?: string;
@@ -18,8 +20,8 @@ export interface ConfirmDialogProps {
   className?: string;
 }
 
-/** Asks before an action, in a modal dialog over the page with Cancel focused first. */
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = "Confirm", cancelLabel = "Cancel", danger = false, onConfirm, className }: ConfirmDialogProps) {
+/** Asks before an action, in a modal dialog over the page with its first field, or else Cancel, focused first. */
+export function ConfirmDialog({ open, onOpenChange, title, description, children, confirmLabel = "Confirm", cancelLabel = "Cancel", danger = false, onConfirm, className }: ConfirmDialogProps) {
   const root = useRoot("ConfirmDialog", "scaffold-dialog", className);
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -31,8 +33,8 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
     const element = dialog.current!;
     if (open && !element.open) {
       element.showModal();
-      // Cancel, the first button, takes focus, so a quick Enter does not confirm.
-      element.querySelector("button")!.focus();
+      // A field, or else Cancel, takes focus, so a quick Enter does not confirm.
+      element.querySelector<HTMLElement>("input, select, textarea, button")!.focus();
     }
     if (!open && element.open) element.close();
   }, [open]);
@@ -74,6 +76,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
           {description}
         </p>
       )}
+      {children}
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="scaffold-dialog-actions">
         <Button variant="secondary" disabled={pending} onClick={close}>

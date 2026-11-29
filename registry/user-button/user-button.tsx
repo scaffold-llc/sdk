@@ -10,13 +10,15 @@ import { cn } from "@/lib/utils";
 export interface UserButtonProps {
   /** The edge of the button its menu lines up with. */
   align?: "start" | "end";
-  /** Your own rows above Sign out, each a `DropdownMenuItem`, like a link to the account page. */
+  /** The page with the user's `<UserProfile />`, which an Account row opens. */
+  profileUrl?: string;
+  /** Your own rows above Sign out, each a `DropdownMenuItem`. */
   children?: ReactNode;
   className?: string;
 }
 
 /** The signed-in user as a round button, which opens a menu with who they are and Sign out. It renders nothing for anyone else. */
-export function UserButton({ align = "end", children, className }: UserButtonProps) {
+export function UserButton({ align = "end", profileUrl, children, className }: UserButtonProps) {
   const { user, signOut } = useAuth();
   if (!user) return null;
   const known = user.name ?? user.email;
@@ -35,9 +37,12 @@ export function UserButton({ align = "end", children, className }: UserButtonPro
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        {children && (
+        {(profileUrl !== undefined || children) && (
           <>
-            <DropdownMenuGroup>{children}</DropdownMenuGroup>
+            <DropdownMenuGroup>
+              {profileUrl !== undefined && <DropdownMenuItem onClick={() => window.location.assign(profileUrl)}>Account</DropdownMenuItem>}
+              {children}
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
           </>
         )}

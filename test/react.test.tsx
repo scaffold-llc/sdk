@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CheckoutButton, ConfirmDialog, CustomerPortalButton, FileUpload, LiveList, PlanGate, PricingTable, Protect, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, Toaster, useAuth, useChannel, UserButton, UserProfile, useToast, type AppSession, type Auth, type RealtimeEvent, type ToastApi } from "../src/react/index.js";
@@ -51,6 +51,20 @@ const open = () =>
   );
 
 const page = (children: ReactNode) => render(<ScaffoldProvider projectId={PROJECT}>{children}</ScaffoldProvider>);
+
+/** Stands in for the browser's modal dialogs, which jsdom lacks, until the returned function puts it back. */
+function stubDialogs() {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+  };
+  return () => {
+    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).showModal;
+    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).close;
+  };
+}
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
@@ -384,13 +398,7 @@ test("a toast stays its time, longer while the pointer is on it, and closes on i
 });
 
 test("a confirm dialog asks first, says why its action failed and stays, and closes once it succeeds", async () => {
-  // jsdom has no modal dialogs: these stand in for the browser's.
-  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
-    this.open = false;
-  };
+  const restore = stubDialogs();
   const remove = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
   function Note() {
     const [open, setOpen] = useState(false);
@@ -418,8 +426,7 @@ test("a confirm dialog asks first, says why its action failed and stays, and clo
     await waitFor(() => expect(dialog.open).toBe(false));
     expect(remove).toHaveBeenCalledTimes(2);
   } finally {
-    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).showModal;
-    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).close;
+    restore();
   }
 });
 
@@ -479,6 +486,78 @@ test("a password change says the user's other sessions ended, and lists where th
     { method: "GET", url: `${AUTH}/sessions`, authorization: "Bearer mine", body: undefined },
   ]);
   expect(screen.getByLabelText("Current password")).toHaveProperty("value", "");
+});
+
+test("the account card saves a new name, which the user button shows at once", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  answers.push(json(SESSIONS));
+  page(
+    <>
+      <UserButton profileUrl="/account" />
+      <UserProfile />
+    </>,
+  );
+  await screen.findByText("This browser");
+  fill("Name", "Ada Lovelace");
+  answers.push(json({ ...session("mine").user, name: "Ada Lovelace" }));
+  press("Save");
+  await screen.findByText("Your name is saved.");
+  fireEvent.click(screen.getByRole("button", { name: "Account: Ada Lovelace" }));
+  expect(screen.getByRole("link", { name: "Account" }).getAttribute("href")).toBe("/account");
+  expect(sent.slice(1)).toEqual([{ method: "PATCH", url: `${AUTH}/user`, authorization: "Bearer mine", body: { name: "Ada Lovelace" } }]);
+});
+
+test("Delete account asks for the password in a dialog, and the deleted user is signed out", async () => {
+  const restore = stubDialogs();
+  try {
+    localStorage.setItem(KEY, JSON.stringify(session("mine")));
+    answers.push(json(SESSIONS));
+    page(
+      <>
+        <UserProfile />
+        <SignedOut>
+          <p>signed out</p>
+        </SignedOut>
+      </>,
+    );
+    await screen.findByText("This browser");
+    press("Delete account");
+    const dialog = within(screen.getByRole("dialog", { name: "Delete your account?" }));
+    expect(document.activeElement).toBe(dialog.getByLabelText("Password"));
+    fireEvent.change(dialog.getByLabelText("Password"), { target: { value: "correct horse battery" } });
+    answers.push(json({ deleted_user_id: session("mine").user.id, erased_at: "2026-11-29T10:00:00Z" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Delete account" }));
+    await screen.findByText("signed out");
+    expect(sent.slice(1)).toEqual([{ method: "POST", url: `${AUTH}/user/delete`, authorization: "Bearer mine", body: { current_password: "correct horse battery" } }]);
+  } finally {
+    restore();
+  }
+});
+
+test("a user with no password emails themself a link back to the account page, which sets one", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  window.history.replaceState(null, "", "/account");
+  answers.push(json(SESSIONS));
+  page(<UserProfile />);
+  await screen.findByText("This browser");
+  answers.push(json({ email: "ada@pinecrest.example", purpose: "recovery", queued_at: "2026-11-29T10:00:00Z" }));
+  press("Email me a link to set one");
+  await screen.findByText("Check your email: its link brings you back here to set a password.");
+  expect(sent[1]).toEqual({ method: "POST", url: `${AUTH}/email`, authorization: null, body: { email: "ada@pinecrest.example", purpose: "recovery", redirect_to: `${window.location.origin}/account` } });
+
+  cleanup();
+  sent = [];
+  window.history.replaceState(null, "", "/account?token=one-time&type=recovery");
+  answers.push(json(SESSIONS));
+  page(<UserProfile />);
+  await screen.findByText("This browser");
+  expect(screen.queryByLabelText("Current password")).toBeNull();
+  fill("New password", "another horse battery");
+  answers.push(json(session("reset")), json([SESSIONS[1]]));
+  press("Set password");
+  await screen.findByText("Your password is changed, and you are signed out everywhere else.");
+  expect(sent.slice(1, 2)).toEqual([{ method: "POST", url: `${AUTH}/password-reset`, authorization: null, body: { token: "one-time", password: "another horse battery" } }]);
+  expect(screen.getByRole("button", { name: "Change password" })).toBeTruthy();
 });
 
 test("the checkout button asks the app's server for the price's page as the user, and goes there", async () => {
