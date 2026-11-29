@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CheckoutButton, CustomerPortalButton, PricingTable, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, UserButton, type AppSession, type Auth } from "../src/react/index.js";
+import { CheckoutButton, CustomerPortalButton, FileUpload, LiveList, PricingTable, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, useChannel, UserButton, type AppSession, type Auth, type RealtimeEvent } from "../src/react/index.js";
 
 const PROJECT = "prj_01jbz6b3d5f7h9k1m3n5q7s9t1";
 const KEY = `scaffold.auth.${PROJECT}`;
@@ -17,6 +17,8 @@ interface Sent {
 
 let sent: Sent[];
 let answers: (Response | Error)[];
+/** Writes an event to every realtime stream the page holds open. */
+let publish: (event: RealtimeEvent) => void;
 let auth: Auth;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -55,8 +57,20 @@ const press = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 beforeEach(() => {
   sent = [];
   answers = [];
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    sent.push({ method: init.method!, url, authorization: new Headers(init.headers).get("Authorization"), body: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
+  const streams = new Set<ReadableStreamDefaultController<Uint8Array>>();
+  publish = (event) => streams.forEach((stream) => stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}
+
+`)));
+  vi.stubGlobal("fetch", async (url: string | URL, init: RequestInit) => {
+    sent.push({ method: init.method ?? "GET", url: String(url), authorization: new Headers(init.headers).get("Authorization"), body: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
+    if (String(url).includes("/realtime/channels/")) {
+      // Stays open until the page closes it, as Scaffold's does.
+      const start = (stream: ReadableStreamDefaultController<Uint8Array>) => {
+        streams.add(stream);
+        init.signal!.addEventListener("abort", () => (streams.delete(stream), stream.error(new DOMException("closed", "AbortError"))));
+      };
+      return new Response(new ReadableStream({ start }), { headers: { "Content-Type": "text/event-stream" } });
+    }
     const answer = answers.shift() ?? json({});
     if (answer instanceof Error) throw answer;
     return answer;
@@ -342,4 +356,127 @@ test("the pricing table checks out the plan whose button is pressed, and links a
   press("Choose Team");
   await waitFor(() => expect(window.location.hash).toBe("#stripe-team"));
   expect(sent).toEqual([{ method: "POST", url: "/api/pay", authorization: "Bearer mine", body: { price_id: "price_team" } }]);
+});
+
+const SIGNED = "https://scaffold.llc/v1/storage/prj_1/uploads/ada.png?expires=1&signature=s";
+const STORED = { project_id: PROJECT, name: "uploads/ada.png", size_bytes: 3, content_type: "image/png", stored_at: "2026-11-29T01:00:00Z" };
+const choose = (container: HTMLElement, ...files: File[]) => fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files } });
+
+test("a chosen file goes to the URL the app's server signs for the user, and the app gets the stored file", async () => {
+  // Without it the upload goes through fetch, which this file answers. Its own test covers the browser's way.
+  vi.stubGlobal("XMLHttpRequest", undefined);
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  const onUpload = vi.fn();
+  const { container } = page(<FileUpload accept="image/*" onUpload={onUpload} />);
+  const file = new File(["abc"], "ada.png", { type: "image/png" });
+  answers.push(json({ url: SIGNED }), json(STORED));
+  choose(container, file);
+  expect((await screen.findByText("Uploaded, 3 B")).previousSibling?.textContent).toBe("ada.png");
+  expect(sent).toEqual([
+    { method: "POST", url: "/api/upload-url", authorization: "Bearer mine", body: { name: "ada.png", content_type: "image/png", size: 3 } },
+    { method: "PUT", url: SIGNED, authorization: null, body: undefined },
+  ]);
+  expect(onUpload).toHaveBeenCalledWith(STORED, file);
+});
+
+test("a dropped file of another kind or over the size is refused in the page, and the rest are sent", async () => {
+  vi.stubGlobal("XMLHttpRequest", undefined);
+  const { container } = page(<FileUpload accept="image/*,.pdf" maxSize={4} multiple />);
+  answers.push(json({ url: SIGNED }), json(STORED));
+  const files = [new File(["abc"], "notes.txt", { type: "text/plain" }), new File(["abcde"], "big.png", { type: "image/png" }), new File(["abc"], "Plan.PDF")];
+  fireEvent.drop(container.querySelector(".scaffold-drop")!, { dataTransfer: { files } });
+  await screen.findByText("Uploaded, 3 B");
+  expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["notes.txt is not a kind of file this takes.", "big.png is larger than 4 B."]);
+  expect(sent.map(({ method, body }) => [method, body])).toEqual([
+    ["POST", { name: "Plan.PDF", content_type: "", size: 3 }],
+    ["PUT", undefined],
+  ]);
+});
+
+test("an upload the app's server refuses says why on the file and can be tried again", async () => {
+  vi.stubGlobal("XMLHttpRequest", undefined);
+  const { container } = page(<FileUpload />);
+  answers.push(json({ error: { message: "Sign in to upload a file." } }, 401));
+  choose(container, new File(["abc"], "ada.png", { type: "image/png" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Sign in to upload a file.");
+  answers.push(json({ url: SIGNED }), json(STORED));
+  press("Try again");
+  await screen.findByText("Uploaded, 3 B");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+interface Note {
+  id: number;
+  text: string;
+}
+const notes = (channel?: string) => (
+  <LiveList<Note> endpoint="/api/notes" channel={channel}>
+    {(note) => note.text}
+  </LiveList>
+);
+const NOTES_ASKED = { method: "GET", url: "/api/notes", authorization: "Bearer mine", body: undefined };
+const following = () => sent.filter(({ url }) => url.includes("/realtime/channels/"));
+
+test("a live list shows the rows the app's server answers the user, and loads them again when the channel gets a message", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  answers.push(json({ data: [{ id: 1, text: "Buy milk" }] }));
+  page(notes("notes"));
+  await screen.findByText("Buy milk");
+  await waitFor(() => expect(following()).toEqual([{ method: "GET", url: `https://scaffold.llc/v1/projects/${PROJECT}/realtime/channels/notes`, authorization: "Bearer mine", body: undefined }]));
+  answers.push(json([{ id: 1, text: "Buy milk" }, { id: 2, text: "Call Ada" }]));
+  publish({ type: "message", channel: "notes", data: { changed: true } });
+  await screen.findByText("Call Ada");
+  expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual(["Buy milk", "Call Ada"]);
+  expect(sent.filter(({ url }) => url === "/api/notes")).toEqual([NOTES_ASKED, NOTES_ASKED]);
+});
+
+test("a list that could not be loaded says why in the server's words, and loads on Try again without a stream for a visitor", async () => {
+  answers.push(json({ error: { message: "Sign in to see your notes." } }, 401));
+  page(notes("notes"));
+  expect((await screen.findByRole("alert")).textContent).toBe("Sign in to see your notes.");
+  answers.push(json({ data: [] }));
+  press("Try again");
+  await screen.findByText("Nothing here yet.");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(following()).toEqual([]);
+});
+
+test("the rows of a user who signed out are gone before the next answer comes", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  answers.push(json([{ id: 1, text: "Buy milk" }]));
+  page(
+    <>
+      <Who />
+      {notes()}
+    </>,
+  );
+  await screen.findByText("Buy milk");
+  let answerVisitor = (_answer: Response) => {};
+  answers.push(json({}), new Promise<Response>((resolve) => (answerVisitor = resolve)) as unknown as Response);
+  await act(() => auth.signOut());
+  expect(screen.queryByText("Buy milk")).toBeNull();
+  expect(screen.getByText("Loading...")).toBeTruthy();
+  answerVisitor(json({ error: { message: "Sign in to see your notes." } }, 401));
+  await screen.findByRole("alert");
+  expect(screen.queryByText("Buy milk")).toBeNull();
+});
+
+test("a channel whose token renewal found no connection is followed once there is one", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  localStorage.setItem(KEY, JSON.stringify(session("old", 30)));
+  const got: RealtimeEvent[] = [];
+  function Follows() {
+    useChannel("orders", (event) => got.push(event));
+    return null;
+  }
+  // The renewal on opening the page fails, then the one the channel asks for.
+  answers.push(new TypeError("fetch failed"), new TypeError("fetch failed"), json(session("new")));
+  page(<Follows />);
+  await vi.waitFor(() => expect(sent).toHaveLength(2));
+  expect(following()).toEqual([]);
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  await vi.waitFor(() => expect(following().map(({ authorization }) => authorization)).toEqual(["Bearer new"]));
+  const message: RealtimeEvent = { type: "message", channel: "orders", data: { id: 42 } };
+  publish(message);
+  await vi.waitFor(() => expect(got).toEqual([message]));
 });

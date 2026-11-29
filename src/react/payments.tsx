@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { askAppServer, explain } from "./app_server.js";
 import { Button, Notice } from "./parts.js";
 import { useAuth, useRoot } from "./provider.js";
 
@@ -49,7 +50,6 @@ interface ServerPageButtonProps extends ServerPageProps {
   body: Record<string, string>;
 }
 
-const UNREACHED = "We could not reach the server. Check your connection and try again.";
 const NO_PAGE = "The page could not be opened. Try again.";
 
 /** A button that asks the app's own server for a page at Stripe, as the signed-in user, and goes there. */
@@ -74,19 +74,13 @@ function ServerPageButton({ component, endpoint, body, signInUrl, variant, block
     try {
       const token = await getToken();
       if (token === null && signInUrl !== undefined) return window.location.assign(signInUrl);
-      const headers: Record<string, string> = { Accept: "application/json", "Content-Type": "application/json" };
-      if (token !== null) headers.Authorization = `Bearer ${token}`;
-      const response = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify(body) }).catch(() => undefined);
-      if (!response) throw new Error(UNREACHED);
-      const answer = (await response.json().catch(() => null)) as { url?: unknown; error?: { message?: unknown } } | null;
-      const refusal = answer?.error?.message;
-      if (!response.ok) throw new Error(typeof refusal === "string" ? refusal : NO_PAGE);
+      const answer = (await askAppServer(endpoint, token, NO_PAGE, body)) as { url?: unknown } | null;
       // Only a web address is followed, so nothing a server answers can run as script here.
       const page = typeof answer?.url === "string" ? new URL(answer.url, window.location.href) : undefined;
       if (page?.protocol !== "https:" && page?.protocol !== "http:") throw new Error(NO_PAGE);
       window.location.assign(page);
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : NO_PAGE);
+      setFailure(explain(error, NO_PAGE));
       setBusy(false);
     }
   };

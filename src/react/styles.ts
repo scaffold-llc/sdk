@@ -120,6 +120,63 @@ export const STYLES_CSS = `
 .scaffold-plan-features li { display: grid; grid-template-columns: 16px 1fr; gap: var(--scaffold-space-2); }
 .scaffold-plan-features li::before { content: "✓"; color: var(--scaffold-success-ink); font-weight: var(--scaffold-weight-semibold); }
 
+.scaffold-upload { display: grid; gap: var(--scaffold-space-3); width: 100%; max-width: 480px; }
+.scaffold-drop {
+  display: grid;
+  justify-items: center;
+  gap: var(--scaffold-space-3);
+  padding: var(--scaffold-space-6);
+  border: 1px dashed var(--scaffold-line-field);
+  border-radius: var(--scaffold-radius-lg);
+  background: var(--scaffold-surface-card);
+  text-align: center;
+}
+.scaffold-drop[data-over] { border-color: var(--scaffold-accent); background: var(--scaffold-accent-soft); }
+.scaffold-files { display: grid; gap: var(--scaffold-space-2); margin: 0; padding: 0; list-style: none; }
+.scaffold-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--scaffold-space-3);
+  padding: var(--scaffold-space-2) var(--scaffold-space-3);
+  border: 1px solid var(--scaffold-line);
+  border-radius: var(--scaffold-radius-md);
+  background: var(--scaffold-surface-card);
+}
+.scaffold-file-name { overflow: hidden; font-size: var(--scaffold-text-sm); font-weight: var(--scaffold-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.scaffold-file-state { grid-column: 1; color: var(--scaffold-ink-muted); font-size: var(--scaffold-text-xs); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.scaffold-file-state[data-state="stored"] { color: var(--scaffold-success-ink); }
+.scaffold-file-state[data-state="failed"] { color: var(--scaffold-danger-ink); }
+.scaffold-progress {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--scaffold-radius-pill);
+  background: var(--scaffold-line-strong);
+  appearance: none;
+}
+.scaffold-progress::-webkit-progress-bar { background: transparent; }
+.scaffold-progress::-webkit-progress-value { background: var(--scaffold-accent); }
+.scaffold-progress::-moz-progress-bar { background: var(--scaffold-accent); }
+
+.scaffold-live { display: grid; gap: var(--scaffold-space-3); }
+.scaffold-list {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--scaffold-line);
+  border-radius: var(--scaffold-radius-lg);
+  background: var(--scaffold-line);
+  list-style: none;
+}
+.scaffold-list-row { padding: var(--scaffold-space-3) var(--scaffold-space-4); background: var(--scaffold-surface-card); overflow-wrap: anywhere; }
+
 .scaffold-user { position: relative; display: inline-block; align-self: center; }
 .scaffold-avatar {
   display: grid;

@@ -10,6 +10,8 @@ export type Theme = "light" | "dark" | "system";
 interface Kit {
   auth: AppAuth;
   theme: Theme | undefined;
+  projectId: string;
+  baseUrl: string | undefined;
 }
 
 const KitContext = createContext<Kit | null>(null);
@@ -23,7 +25,7 @@ export interface ScaffoldProviderProps extends AppAuthOptions {
 export function ScaffoldProvider({ projectId, baseUrl, storage, theme, children }: ScaffoldProviderProps) {
   const auth = useMemo(() => new AppAuth({ projectId, baseUrl, storage }), [projectId, baseUrl, storage]);
   useEffect(() => auth.start(), [auth]);
-  const kit = useMemo(() => ({ auth, theme }), [auth, theme]);
+  const kit = useMemo(() => ({ auth, theme, projectId, baseUrl }), [auth, theme, projectId, baseUrl]);
   return (
     <KitContext.Provider value={kit}>
       {/* React 19 moves it to the head and keeps one copy; React 18 leaves it here, which works the same. */}
@@ -35,7 +37,7 @@ export function ScaffoldProvider({ projectId, baseUrl, storage, theme, children 
   );
 }
 
-function useKit(user: string): Kit {
+export function useKit(user: string): Kit {
   const kit = useContext(KitContext);
   if (!kit) throw new Error(`${user} needs a <ScaffoldProvider> above it`);
   return kit;
