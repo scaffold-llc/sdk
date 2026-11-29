@@ -128,6 +128,26 @@ test("sql asks the project's database the query and prints its rows as a table, 
   expect(lines).toEqual(["id  email", "--  -----------------", "1   ada@pinecrest.dev", "22  null", "The first 2 rows: the query answers more, so narrow it with WHERE or read on with OFFSET"]);
 });
 
+test("check prints each launch check with its next command, and exits 1 until none fails", async () => {
+  const domains = { name: "domains", status: "failed", detail: "No custom domain points at the app.", command: "domain.add" };
+  const signIn = { name: "sign_in", status: "not_set_up", detail: "App auth sends no sign-in email yet.", command: "app_auth.settings_update" };
+  const deploy = { name: "deploy", status: "passed", detail: "Deploy dpl_1 is live.", command: null };
+  answers.push({ project_id: "prj_1", ready: false, checks: [deploy, domains, signIn] }, { project_id: "prj_1", ready: true, checks: [deploy, { ...domains, status: "passed", command: null }] });
+  expect(await run(["check", "--project", "prj_1"], out)).toBe(1);
+  expect(await run(["check", "--project", "prj_1"], out)).toBe(0);
+
+  expect(sent.map(({ call }) => call)).toEqual(["GET /v1/projects/prj_1/launch-check", "GET /v1/projects/prj_1/launch-check"]);
+  expect(lines).toEqual([
+    "passed      deploy   Deploy dpl_1 is live.",
+    "failed      domains  No custom domain points at the app. Next: domain.add",
+    "not set up  sign in  App auth sends no sign-in email yet. Next: app_auth.settings_update",
+    "Not ready: run each failed check's next command, then check again",
+    "passed      deploy   Deploy dpl_1 is live.",
+    "passed      domains  No custom domain points at the app.",
+    "Ready to launch: no check failed",
+  ]);
+});
+
 test("a command line it cannot read prints the usage and exits 2, before calling anything", async () => {
   for (const args of [[], ["ship"], ["deploy", "--force"], ["env", "set", "NOVALUE"], ["rollback"], ["deploys"]]) {
     lines = [];

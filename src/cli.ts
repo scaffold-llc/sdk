@@ -13,6 +13,7 @@ const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a tok
   scaffold logs [deploy_id]        Print the app's output, or the build's steps with --build
   scaffold rollback <deploy_id>    Put an earlier deploy back live
   scaffold sql "<select>"          Ask the app's database one read-only SELECT and print up to 200 rows
+  scaffold check                   Run the launch check: what still stands between the app and real users. Exits 1 while a check fails
   scaffold env set NAME=value ...  Set env vars, redeploying a live app once
   scaffold projects                List the projects the token can see, with their ids
   scaffold skills <assistant>      Write the skills that teach claude, codex, copilot, cursor or devin to deploy, debug and launch here. Needs no token
@@ -65,7 +66,7 @@ async function projectOf(named: string | boolean | undefined, folder: string): P
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} kB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 /**
- * Runs one `scaffold` command, writing each line through `out`. Answers the exit code: 0 when it did what was asked, 1 when Scaffold or the deploy failed, 2 when the command line is wrong.
+ * Runs one `scaffold` command, writing each line through `out`. Answers the exit code: 0 when it did what was asked, 1 when Scaffold, the deploy or a launch check failed, 2 when the command line is wrong.
  */
 export async function run(args: string[], out: (line: string) => void): Promise<number> {
   const { parseArgs } = await node<NodeUtil>("node:util");
@@ -130,6 +131,14 @@ export async function run(args: string[], out: (line: string) => void): Promise<
       const deploys = await scaffold.deploy.list({ project_id: await projectOf(values.project, ".") });
       for (const deploy of deploys) say(`${deploy.id}  ${deploy.status.padEnd(11)}  ${deploy.created_at}  ${deploy.url}`);
       return [deploys, true];
+    },
+    async check() {
+      const answer = await scaffold.project.launch_check({ project_id: await projectOf(values.project, ".") });
+      const named = answer.checks.map((check) => ({ ...check, name: check.name.replaceAll("_", " "), status: check.status.replaceAll("_", " ") }));
+      const width = Math.max(0, ...named.map(({ name }) => name.length));
+      for (const check of named) say(`${check.status.padEnd(10)}  ${check.name.padEnd(width)}  ${check.detail}${check.command ? ` Next: ${check.command}` : ""}`);
+      say(answer.ready ? "Ready to launch: no check failed" : "Not ready: run each failed check's next command, then check again");
+      return [answer, answer.ready];
     },
     async logs() {
       const deploy_id = rest[0] ?? (await scaffold.deploy.list({ project_id: await projectOf(values.project, ".") }))[0]?.id;

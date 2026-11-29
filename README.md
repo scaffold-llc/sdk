@@ -124,10 +124,11 @@ npx @scaffold-llc/sdk logs --search "payment failed" --errors --range 24h
 npx @scaffold-llc/sdk sql "select id, email from users order by id desc limit 20"
 npx @scaffold-llc/sdk env set SESSION_SECRET=change-me PUBLIC_URL=https://pinecrest.example
 npx @scaffold-llc/sdk deploys    # every deploy, newest first
+npx @scaffold-llc/sdk check      # the launch check: exits 1 while a check fails
 npx @scaffold-llc/sdk rollback dpl_... --restore-database
 ```
 
-Local env files like `.env` stay on your machine: set those values with `env set`, which redeploys a live app once however many you set. `sql` asks the app's database one SELECT as the app's own role in a read-only transaction, so it changes nothing, and prints up to 200 rows as a table. `logs --search` keeps the lines that hold a text, ignoring case, and `--errors` the lines marked as an error, out of the newest 32 MiB of the app's output in the range. Add `--json` to any command and it prints the command's answer as JSON and nothing else, for an assistant or a script to read. With the package installed, the command is `scaffold` in your npm scripts, like `"deploy": "scaffold deploy"`, and `scaffold --help` lists every command and flag.
+Local env files like `.env` stay on your machine: set those values with `env set`, which redeploys a live app once however many you set. `sql` asks the app's database one SELECT as the app's own role in a read-only transaction, so it changes nothing, and prints up to 200 rows as a table. `logs --search` keeps the lines that hold a text, ignoring case, and `--errors` the lines marked as an error, out of the newest 32 MiB of the app's output in the range. `check` runs the launch check, prints each check with what it found and the command that closes it, and exits 0 only when none failed, so a launch step in CI stops on it. Add `--json` to any command and it prints the command's answer as JSON and nothing else, for an assistant or a script to read. With the package installed, the command is `scaffold` in your npm scripts, like `"deploy": "scaffold deploy"`, and `scaffold --help` lists every command and flag.
 
 ## Teach your assistant
 

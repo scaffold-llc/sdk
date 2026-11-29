@@ -5,7 +5,7 @@ description: Check what still stands between an app hosted on Scaffold and real 
 
 # Get ready to launch
 
-Start with {{project.launch_check}}. It runs the checks below in one read, from what Scaffold stores, and names the command that closes each gap. Payments come back as not known when a Stripe account is linked, because only Stripe knows whether it takes live charges.
+Start with {{project.launch_check}}. It runs the checks below in one read, from what Scaffold stores, and names the command that closes each gap. Payments come back as not known when a Stripe account is linked, because only Stripe knows whether it takes live charges. In a terminal, `npx @scaffold-llc/sdk check` prints the same checks and exits 1 while one fails.
 
 Every line here is a read. Read further where a check failed or is not known before you change anything, then tell the person what is ready and what is not, in one list.
 
