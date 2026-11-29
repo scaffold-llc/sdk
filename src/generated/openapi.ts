@@ -7963,7 +7963,10 @@ export interface components {
         DeployLogLine: {
             /** @description When its host received a runtime line, or a build step happened. */
             at?: string | null;
-            /** @description A failure, shown on the failed tint. */
+            /**
+             * @description A failed build step, or output that looks like an error: it names an error, an
+             *     exception or a panic, or is a line of a stack trace. Shown on the failed tint.
+             */
             error: boolean;
             text: string;
         };
@@ -7989,7 +7992,7 @@ export interface components {
              * @description Where the next page starts: pass it as after.
              */
             next: number;
-            /** Format: uint64 @description Bytes of output passed over: older than the range, or more than a page holds, as when the app wrote faster than pages are read. */
+            /** Format: uint64 @description Bytes of output passed over: older than the range, or more than a page holds, as when the app wrote faster than pages are read. On a search, what lies before the page: the output it did not read and the matches a page had no room for. */
             skipped_bytes: number;
         };
         /** @description A failed deploy, or one a rollback put back live, as the inbox tells of it. */
@@ -33113,12 +33116,19 @@ export interface operations {
                  *     line.
                  */
                 after?: number;
+                /** @description Only lines marked as an error. */
+                errors?: boolean;
                 /** @description runtime, the app's output, or build, the deploy's steps to live. Left out, runtime. */
                 kind?: components["schemas"]["DeployLogKind"];
                 /** @description The most bytes of runtime lines to read, 1 to 65,536 and by default all of that. */
                 max_bytes?: number;
                 /** @description Only lines from the last 15m, 1h, 24h or 7d. Left out, all that is kept. */
                 range?: components["schemas"]["DeployLogRange"];
+                /**
+                 * @description Only lines that hold this text, ignoring case, at most 200 characters. Runtime lines
+                 *     are searched in the newest 32 MiB of the range, and the first page holds the newest.
+                 */
+                search?: string;
             };
             header?: {
                 /** @description Resumes a stream after the event with this id, ahead of `after`. */
