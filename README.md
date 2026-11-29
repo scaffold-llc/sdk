@@ -126,6 +126,16 @@ npx @scaffold-llc/sdk rollback dpl_... --restore-database
 
 Local env files like `.env` stay on your machine: set those values with `env set`, which redeploys a live app once however many you set. Add `--json` to any command and it prints the command's answer as JSON and nothing else, for an assistant or a script to read. With the package installed, the command is `scaffold` in your npm scripts, like `"deploy": "scaffold deploy"`, and `scaffold --help` lists every command and flag.
 
+## Teach your assistant
+
+A coding assistant that reads skills from the project's folder can learn Scaffold's tasks from files: deploying, fixing a failed deploy, adding sign-in, taking payments and checking a launch. In your app's folder, name the assistant: `claude`, `codex`, `copilot`, `cursor` or `devin`.
+
+```bash
+npx @scaffold-llc/sdk skills claude
+```
+
+It writes one `SKILL.md` per task where that assistant looks, like `.claude/skills/scaffold-deploy/SKILL.md`, and needs no token. Each skill names the commands to call over MCP, so connect the assistant to Scaffold first.
+
 ## Usage
 
 ```ts

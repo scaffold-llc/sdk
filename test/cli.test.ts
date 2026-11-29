@@ -100,3 +100,21 @@ test("a command line it cannot read prints the usage and exits 2, before calling
   }
   expect(sent).toEqual([]);
 });
+
+test("skills writes each skill where the assistant named reads them, without a token or a call", async () => {
+  vi.unstubAllEnvs();
+  expect(await run(["skills", "claude", dir], out)).toBe(0);
+  const deploy = await readFile(join(dir, ".claude/skills/scaffold-deploy/SKILL.md"), "utf8");
+  // An assistant loads a skill by the name its file opens with, which must be its folder's.
+  expect(deploy).toMatch(/^---\nname: scaffold-deploy\ndescription: .+\n---\n/);
+  expect(deploy).toContain("`deploy.create` (`deploy_create` in `project_write`)");
+  expect(lines.filter((line) => line.startsWith("Wrote ")).length).toBeGreaterThan(3);
+
+  expect(await run(["skills", "copilot", dir], out)).toBe(0);
+  expect(await readFile(join(dir, ".github/skills/scaffold-fix-deploy/SKILL.md"), "utf8")).toContain("name: scaffold-fix-deploy");
+  expect(sent).toEqual([]);
+
+  lines = [];
+  expect(await run(["skills", "notepad", dir], out)).toBe(2);
+  expect(lines).toEqual([expect.stringContaining("scaffold skills claude, scaffold skills codex")]);
+});

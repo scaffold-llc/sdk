@@ -1,5 +1,6 @@
 import { Scaffold, ScaffoldError } from "./client.js";
 import { node, zipFolder, type NodeFs } from "./folder.js";
+import { SKILLS } from "./generated/skills.js";
 
 interface NodeUtil {
   parseArgs(config: { args: string[]; options: Record<string, { type: "string" | "boolean"; short?: string }>; allowPositionals: true }): { values: Record<string, string | boolean | undefined>; positionals: string[] };
@@ -13,6 +14,7 @@ const USAGE = `Deploy to Scaffold from the terminal. Reads SCAFFOLD_TOKEN, a tok
   scaffold rollback <deploy_id>    Put an earlier deploy back live
   scaffold env set NAME=value ...  Set env vars, redeploying a live app once
   scaffold projects                List the projects the token can see, with their ids
+  scaffold skills <assistant>      Write the skills that teach claude, codex, copilot, cursor or devin to deploy, debug and launch here. Needs no token
 
   --project <id>       The project. deploy remembers it in the folder's .scaffold/project.json for later commands there
   --release <command>  deploy: run this before the deploy goes live, like "npx prisma migrate deploy"
@@ -36,6 +38,9 @@ const OPTIONS = {
 } as const;
 
 const projectFile = (folder: string) => `${folder}/.scaffold/project.json`;
+
+/** Where each assistant reads a project's skills from, as its own docs said on 2026-11-29. */
+const SKILL_FOLDERS: Record<string, string> = { claude: ".claude/skills", codex: ".agents/skills", copilot: ".github/skills", cursor: ".agents/skills", devin: ".agents/skills" };
 
 /** The project `--project` names, or the one a deploy from `folder` remembered. */
 async function projectOf(named: string | boolean | undefined, folder: string): Promise<string> {
@@ -136,6 +141,21 @@ export async function run(args: string[], out: (line: string) => void): Promise<
         }
       }
       return [projects, true];
+    },
+    async skills() {
+      const assistant = rest[0] ?? "";
+      if (!Object.hasOwn(SKILL_FOLDERS, assistant)) throw new TypeError(`Say which assistant the skills are for: scaffold skills ${Object.keys(SKILL_FOLDERS).join(", scaffold skills ")}`);
+      const { mkdir, writeFile } = await node<NodeFs>("node:fs/promises");
+      const written = [];
+      for (const skill of SKILLS) {
+        const folder = `${rest[1] ?? "."}/${SKILL_FOLDERS[assistant]}/${skill.name}`;
+        await mkdir(folder, { recursive: true });
+        await writeFile(`${folder}/SKILL.md`, skill.text);
+        written.push(`${folder}/SKILL.md`);
+        say(`Wrote ${folder}/SKILL.md`);
+      }
+      say("Your assistant reads them the next time it starts in this folder. Ask it to deploy, and it follows scaffold-deploy.");
+      return [written, true];
     },
   };
 

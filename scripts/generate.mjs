@@ -1,7 +1,7 @@
 // Writes src/generated from the platform repository's OpenAPI document and docs catalog, so it
 // runs there, not in the public mirror: `npm run generate` in sdk/. CI fails when its output
 // differs from what is committed.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import openapiTS, { astToString } from "openapi-typescript";
 import { foldDocs } from "../../web/scripts/fold-api-docs.mjs";
 
@@ -143,6 +143,52 @@ write(
 export const APP_USER_ROUTES = {
 ${appUserRoutes.join("\n")}
 } as const satisfies Record<string, Route>;
+`,
+);
+
+// The skills that teach a coding assistant one task each, from scripts/skills. A skill writes a
+// command as {{its.name}} and this names it from the catalog, so a skill cannot keep the name of
+// a command that was renamed or removed: generating fails instead.
+const skillsDir = new URL("./skills/", import.meta.url);
+const byName = new Map(catalog.commands.map((command) => [command.name, command]));
+const template = (file) => readFileSync(new URL(file, skillsDir), "utf8").replace(/\r\n/g, "\n");
+
+/** A command as a skill names it: an SDK call, or its name with its MCP action and tool the first time. */
+function named(skill, form, name, seen) {
+  const command = byName.get(name);
+  if (!command?.implemented) throw new Error(`The ${skill} skill names ${name}, which is not a built command`);
+  if (form === "sdk") return `\`${command.sdk}()\``;
+  if (!command.tool) throw new Error(`The ${skill} skill names ${name}, which no MCP tool has: write {{sdk:${name}}}`);
+  const full = form === "full" || !seen.has(name);
+  seen.add(name);
+  return full ? `\`${name}\` (\`${command.action}\` in \`${command.tool}\`)` : `\`${name}\``;
+}
+
+const everySkill = template("_every-skill.md");
+const skills = readdirSync(skillsDir)
+  .filter((file) => !file.startsWith("_"))
+  .sort()
+  .map((file) => {
+    const seen = new Set();
+    const text = (template(file) + everySkill).replace(/\{\{(?:(full|sdk):)?([a-z_.]+)\}\}/g, (_, form, name) => named(file, form, name, seen));
+    if (text.includes("{{")) throw new Error(`${file} has a {{ that names no command`);
+    // Every assistant needs both fields. Cursor and VS Code need the name to be the folder's, in lowercase
+    // with hyphens, and VS Code takes at most 64 characters of name and 1024 of description.
+    const [, name, description] = text.match(/^---\nname: ([a-z0-9-]{1,64})\ndescription: (.{1,1024})\n---\n/) ?? [];
+    if (`${name}.md` !== file) throw new Error(`${file} must open with its name, the file's own, and its description`);
+    return { name, description, text };
+  });
+writeFileSync(
+  new URL("skills.ts", generated),
+  `// Generated from scripts/skills and web/src/site/docs/catalog.json by npm run generate. Do not edit.
+/** A file that teaches a coding assistant one task on Scaffold: its SKILL.md, whole. */
+export interface Skill {
+  name: string;
+  description: string;
+  text: string;
+}
+
+export const SKILLS: readonly Skill[] = ${JSON.stringify(skills, null, 2)};
 `,
 );
 
