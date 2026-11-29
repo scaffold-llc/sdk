@@ -6,9 +6,11 @@ import { useAuth, useRoot } from "./provider.js";
 export interface SignInProps {
   /** Your sign-up page. Left out, the form turns into the sign-up form in place. */
   signUpUrl?: string;
-  /** Where the links of the emails this form sends open: a page that renders it, allowed by the project's auth settings. Left out, they open the project's site URL. */
+  /** Where the links of the emails this form sends open, and where Google sends the browser back: a page that renders it, allowed by the project's auth settings. Left out, email links open the project's site URL and Google comes back to this page. */
   redirectTo?: string;
-  /** Called with the session once this form signs the user in, to send them on. */
+  /** Shows Continue with Google above the form, once the project's team has set up its Google client with `app_auth.google_set`. */
+  google?: boolean;
+  /** Called with the session once this form signs the user in, to send them on. A Google sign-in finishes on the page Google comes back to, without it. */
   onSignIn?: (session: AppSession) => void;
   className?: string;
 }
@@ -41,7 +43,7 @@ interface AuthFormProps extends Omit<SignInProps, "signUpUrl"> {
 const PASSWORD_HINT = "At least 10 characters.";
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
-function AuthForm({ component, start, otherUrl, redirectTo, onSignIn, className }: AuthFormProps) {
+function AuthForm({ component, start, otherUrl, redirectTo, google = false, onSignIn, className }: AuthFormProps) {
   const root = useRoot(component, "scaffold-card", className);
   const auth = useAuth();
   const [chosen, setView] = useState<View>(start);
@@ -104,6 +106,15 @@ function AuthForm({ component, start, otherUrl, redirectTo, onSignIn, className 
       {resent && <Notice tone="success">We sent a new email.</Notice>}
     </>
   );
+  const withGoogle = google && (
+    <>
+      <Button variant="secondary" block disabled={busy} onClick={() => void attempt(() => auth.signInWithGoogle({ redirectTo }))}>
+        <GoogleMark />
+        Continue with Google
+      </Button>
+      <p className="scaffold-or">or</p>
+    </>
+  );
   const back = (
     <TextLink disabled={busy} onClick={() => go(start)}>
       {start === "sign_in" ? "Back to sign in" : "Back to sign up"}
@@ -115,6 +126,7 @@ function AuthForm({ component, start, otherUrl, redirectTo, onSignIn, className 
     return (
       <div {...root} key={view}>
         <h2 className="scaffold-title">Sign in</h2>
+        {withGoogle}
         <form className="scaffold-form" onSubmit={submit(async (form) => signedIn(await auth.signIn({ email, password: text(form, "password") })))}>
           {emailField}
           <Field label="Password" name="password" type="password" autoComplete="current-password" required />
@@ -144,6 +156,7 @@ function AuthForm({ component, start, otherUrl, redirectTo, onSignIn, className 
     return (
       <div {...root} key={view}>
         <h2 className="scaffold-title">Create your account</h2>
+        {withGoogle}
         <form className="scaffold-form" onSubmit={submit(signUp)}>
           <Field label="Name" name="name" autoComplete="name" maxLength={100} hint="Optional." />
           {emailField}
@@ -238,5 +251,17 @@ function AuthForm({ component, start, otherUrl, redirectTo, onSignIn, className 
         {back}
       </div>
     </div>
+  );
+}
+
+/** Google's G, which its sign-in branding asks for beside "Continue with Google". */
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   );
 }

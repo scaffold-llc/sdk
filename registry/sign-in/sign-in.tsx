@@ -12,9 +12,11 @@ import { cn } from "@/lib/utils";
 export interface SignInProps {
   /** Your sign-up page. Left out, the card turns into the sign-up form in place. */
   signUpUrl?: string;
-  /** Where the links of the emails this form sends open: a page that renders it, allowed by the project's auth settings. Left out, they open the project's site URL. */
+  /** Where the links of the emails this form sends open, and where Google sends the browser back: a page that renders it, allowed by the project's auth settings. Left out, email links open the project's site URL and Google comes back to this page. */
   redirectTo?: string;
-  /** Called with the session once the user is signed in, to send them on. */
+  /** Shows Continue with Google above the form, once the project's team has set up its Google client with `app_auth.google_set`. */
+  google?: boolean;
+  /** Called with the session once the user is signed in, to send them on. A Google sign-in finishes on the page Google comes back to, without it. */
   onSignIn?: (session: AppSession) => void;
   className?: string;
 }
@@ -40,7 +42,7 @@ type View = "sign_in" | "sign_up" | "magic" | "forgot" | "code" | "reset";
 const PASSWORD_HINT = "At least 10 characters.";
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
-function AuthCard({ start, otherUrl, redirectTo, onSignIn, className }: Omit<SignInProps, "signUpUrl"> & { start: "sign_in" | "sign_up"; otherUrl?: string }) {
+function AuthCard({ start, otherUrl, redirectTo, google = false, onSignIn, className }: Omit<SignInProps, "signUpUrl"> & { start: "sign_in" | "sign_up"; otherUrl?: string }) {
   const auth = useAuth();
   const [chosen, setView] = useState<View>(start);
   const [email, setEmail] = useState("");
@@ -132,6 +134,19 @@ function AuthCard({ start, otherUrl, redirectTo, onSignIn, className }: Omit<Sig
       <CardFooter className="flex flex-wrap items-center justify-between gap-2 text-sm">{footer}</CardFooter>
     </Card>
   );
+  const withGoogle = (form: ReactNode) =>
+    google ? (
+      <div className="grid gap-4">
+        <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={() => void attempt(() => auth.signInWithGoogle({ redirectTo }))}>
+          <GoogleMark />
+          Continue with Google
+        </Button>
+        <p className="text-muted-foreground before:bg-border after:bg-border flex items-center gap-3 text-xs before:h-px before:flex-1 after:h-px after:flex-1">or</p>
+        {form}
+      </div>
+    ) : (
+      form
+    );
   const submitButton = (label: string) => (
     <Button type="submit" className="w-full" disabled={busy}>
       {label}
@@ -142,12 +157,14 @@ function AuthCard({ start, otherUrl, redirectTo, onSignIn, className }: Omit<Sig
     return card(
       "Sign in",
       null,
-      <form className="grid gap-4" onSubmit={submit(async (form) => signedIn(await auth.signIn({ email, password: text(form, "password") })))}>
-        {emailField}
-        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
-        {notices}
-        {submitButton("Sign in")}
-      </form>,
+      withGoogle(
+        <form className="grid gap-4" onSubmit={submit(async (form) => signedIn(await auth.signIn({ email, password: text(form, "password") })))}>
+          {emailField}
+          <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+          {notices}
+          {submitButton("Sign in")}
+        </form>,
+      ),
       <>
         {link("Email me a code instead", () => go("magic"))}
         {link("Forgot password?", () => go("forgot"))}
@@ -164,13 +181,15 @@ function AuthCard({ start, otherUrl, redirectTo, onSignIn, className }: Omit<Sig
     return card(
       "Create your account",
       null,
-      <form className="grid gap-4" onSubmit={submit(signUp)}>
-        <Field label="Name" name="name" autoComplete="name" maxLength={100} hint="Optional." />
-        {emailField}
-        <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={10} required hint={PASSWORD_HINT} />
-        {notices}
-        {submitButton("Sign up")}
-      </form>,
+      withGoogle(
+        <form className="grid gap-4" onSubmit={submit(signUp)}>
+          <Field label="Name" name="name" autoComplete="name" maxLength={100} hint="Optional." />
+          {emailField}
+          <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={10} required hint={PASSWORD_HINT} />
+          {notices}
+          {submitButton("Sign up")}
+        </form>,
+      ),
       <p className="text-muted-foreground">Already have an account? {other("Sign in", "sign_in")}</p>,
     );
   }
@@ -248,5 +267,17 @@ function Field({ label, hint, ...input }: ComponentProps<typeof Input> & { label
         </p>
       )}
     </div>
+  );
+}
+
+/** Google's G, which its sign-in branding asks for beside "Continue with Google". */
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   );
 }

@@ -218,6 +218,22 @@ test("signing up asks for the emailed code, which signs the user in", async () =
   expect(screen.queryByRole("heading")).toBeNull();
 });
 
+test("Continue with Google keeps this tab's flow secret, and the page Google sends back to finishes the sign-in", async () => {
+  page(<SignIn google />);
+  answers.push(json({ url: "/#google-consent", flow: "agf_secret", expires_at: "2026-11-29T10:00:00Z" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Continue with Google" }));
+  await waitFor(() => expect(window.location.hash).toBe("#google-consent"));
+  expect(sent).toEqual([{ method: "POST", url: `${AUTH}/google/start`, authorization: null, body: { redirect_to: `${window.location.origin}/` } }]);
+
+  cleanup();
+  window.history.replaceState(null, "", "/?state=st_1&code=c_1&scope=email&authuser=0");
+  answers.push(json(session("google")));
+  open();
+  await screen.findByText("ada@pinecrest.example");
+  expect(sent[1]).toEqual({ method: "POST", url: `${AUTH}/google/finish`, authorization: null, body: { flow: "agf_secret", state: "st_1", code: "c_1", error: null } });
+  expect([window.location.search, sessionStorage.length]).toEqual(["", 0]);
+});
+
 test("a refused sign-in says why in Scaffold's words", async () => {
   page(<SignIn />);
   await screen.findByRole("heading", { name: "Sign in" });

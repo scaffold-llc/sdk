@@ -32,6 +32,8 @@ export const STYLES_CSS = `
 .scaffold-text { margin: 0; color: var(--scaffold-ink-muted); font-size: var(--scaffold-text-sm); overflow-wrap: anywhere; }
 .scaffold-text strong { color: var(--scaffold-ink); font-weight: var(--scaffold-weight-medium); }
 .scaffold-form { display: grid; gap: var(--scaffold-space-4); margin: 0; }
+.scaffold-or { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--scaffold-space-3); margin: 0; color: var(--scaffold-ink-muted); font-size: var(--scaffold-text-xs); }
+.scaffold-or::before, .scaffold-or::after { content: ""; border-top: 1px solid var(--scaffold-line); }
 .scaffold-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--scaffold-space-2) var(--scaffold-space-4); }
 
 .scaffold-field { display: grid; gap: 6px; }

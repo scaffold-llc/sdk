@@ -25,7 +25,7 @@ export interface AuthSnapshot {
   session: AppSession | null;
   /** The token of the password reset link that opened this page, for `passwordReset`. */
   recoveryToken: string | null;
-  /** Why the email link that opened this page signed nobody in, like a link already used. */
+  /** Why the email link or Google sign-in that opened this page signed nobody in, like a link already used or a cancel at Google. */
   linkError: ScaffoldError | null;
 }
 
@@ -36,6 +36,8 @@ type Fields<Command extends AppUserCommand> = Omit<AppUserInput<Command>, "proje
 const REFRESH_MARGIN_SECONDS = 60;
 const RETRY_MS = 30_000;
 const PURPOSES: readonly string[] = ["confirmation", "magic_link", "recovery"] satisfies AppEmailPurpose[];
+// What Google adds to the address it sends the browser back to.
+const GOOGLE_PARAMS = ["state", "code", "error", "scope", "authuser", "prompt", "hd", "iss"];
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const fresh = (session: AppSession) => session.expires_at - REFRESH_MARGIN_SECONDS > nowSeconds();
@@ -68,6 +70,7 @@ export class AppAuth {
   readonly #baseUrl: string;
   readonly #storage: SessionStorage | undefined;
   readonly #key: string;
+  readonly #googleKey: string;
   readonly #listeners = new Set<() => void>();
   #snapshot: AuthSnapshot = { isLoaded: false, session: null, recoveryToken: null, linkError: null };
   #started = false;
@@ -80,6 +83,7 @@ export class AppAuth {
     this.#baseUrl = (options.baseUrl ?? "https://scaffold.llc").replace(/\/+$/, "");
     this.#storage = options.storage;
     this.#key = `scaffold.auth.${options.projectId}`;
+    this.#googleKey = `scaffold.google.${options.projectId}`;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -114,6 +118,17 @@ export class AppAuth {
 
   /** Sign in with email and password. A user who has not confirmed their address is refused. */
   readonly signIn = async (input: Fields<"app_auth.sign_in">): Promise<AppSession> => this.#begin(await this.#call("app_auth.sign_in", input));
+
+  /**
+   * Send the browser to Google to sign in. Google sends it back to `redirectTo`, this page unless set, where the provider finishes the sign-in.
+   * The project's auth settings and its Google client must both allow that page.
+   */
+  readonly signInWithGoogle = async ({ redirectTo }: { redirectTo?: string } = {}): Promise<void> => {
+    const { url, flow } = await this.#call("app_auth.google_start", { redirect_to: redirectTo ?? window.location.origin + window.location.pathname });
+    // Only the tab that started finishes, with this secret.
+    window.sessionStorage.setItem(this.#googleKey, flow);
+    window.location.assign(url);
+  };
 
   /** Email a link and a 6-digit code that confirm an address, sign in without a password (`magic_link`) or reset a password (`recovery`). */
   readonly emailSend = (input: Fields<"app_auth.email_send">): Promise<AppEmailQueued> => this.#call("app_auth.email_send", input);
@@ -181,10 +196,12 @@ export class AppAuth {
 
   async #open(): Promise<void> {
     const link = this.#takeLink();
+    const google = this.#takeGoogle();
     if (link?.purpose === "recovery") this.#snapshot = { ...this.#snapshot, recoveryToken: link.token };
-    else if (link) {
+    else if (link || google) {
       try {
-        await this.verify(link);
+        if (link) await this.verify(link);
+        else this.#begin(await this.#call("app_auth.google_finish", google!));
         return;
       } catch (error) {
         // Whatever went wrong, the page still opens: signed out, or with the session it had.
@@ -207,6 +224,24 @@ export class AppAuth {
     url.searchParams.delete("type");
     window.history.replaceState(window.history.state, "", url);
     return { purpose: purpose as AppEmailPurpose, token };
+  }
+
+  /** Google's answer in the address, when this tab started the trip it ends, taken out like an email link's proof. */
+  #takeGoogle(): Fields<"app_auth.google_finish"> | undefined {
+    const url = new URL(window.location.href);
+    const state = url.searchParams.get("state");
+    let flow: string | null = null;
+    try {
+      flow = window.sessionStorage.getItem(this.#googleKey);
+    } catch {
+      return undefined;
+    }
+    if (state === null || flow === null) return undefined;
+    window.sessionStorage.removeItem(this.#googleKey);
+    const answer = { flow, state, code: url.searchParams.get("code"), error: url.searchParams.get("error") };
+    for (const name of GOOGLE_PARAMS) url.searchParams.delete(name);
+    window.history.replaceState(window.history.state, "", url);
+    return answer;
   }
 
   // Each refresh token works once, and Scaffold answers one presented twice with a second pair that

@@ -72,17 +72,17 @@ function useAppAuth(hook: string): [AppAuth, AuthSnapshot] {
   return [auth, useSyncExternalStore(auth.subscribe, auth.getSnapshot, auth.getSnapshot)];
 }
 
-export interface Auth extends AuthSnapshot, Pick<AppAuth, "signUp" | "signIn" | "signOut" | "emailSend" | "verify" | "passwordReset" | "passwordChange" | "sessionList" | "sessionRevoke" | "getToken"> {
+export interface Auth extends AuthSnapshot, Pick<AppAuth, "signUp" | "signIn" | "signInWithGoogle" | "signOut" | "emailSend" | "verify" | "passwordReset" | "passwordChange" | "sessionList" | "sessionRevoke" | "getToken"> {
   isSignedIn: boolean;
   user: AppUser | null;
 }
 
-/** Who is signed in and everything that changes it: sign up, in and out, auth emails, passwords and the user's sessions. */
+/** Who is signed in and everything that changes it: sign up, in (also with Google) and out, auth emails, passwords and the user's sessions. */
 export function useAuth(): Auth {
   const [auth, snapshot] = useAppAuth("useAuth");
   return useMemo(() => {
-    const { signUp, signIn, signOut, emailSend, verify, passwordReset, passwordChange, sessionList, sessionRevoke, getToken } = auth;
-    return { ...snapshot, isSignedIn: snapshot.session !== null, user: snapshot.session?.user ?? null, signUp, signIn, signOut, emailSend, verify, passwordReset, passwordChange, sessionList, sessionRevoke, getToken };
+    const { signUp, signIn, signInWithGoogle, signOut, emailSend, verify, passwordReset, passwordChange, sessionList, sessionRevoke, getToken } = auth;
+    return { ...snapshot, isSignedIn: snapshot.session !== null, user: snapshot.session?.user ?? null, signUp, signIn, signInWithGoogle, signOut, emailSend, verify, passwordReset, passwordChange, sessionList, sessionRevoke, getToken };
   }, [auth, snapshot]);
 }
 
