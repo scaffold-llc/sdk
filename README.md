@@ -201,6 +201,32 @@ export function App() {
 - **Your server** gets the user from `Authorization: Bearer ${await getToken()}`: `await verifyAccessToken(request.headers.get("authorization"))` from `@scaffold-llc/sdk` answers who it is, or throws a `SignatureError`.
 - **Theme.** Components are light unless the page sets a `color-scheme`, which they follow. `theme="dark"`, `"light"` or `"system"` on the provider sets it for them alone. Their look comes from CSS variables named `--scaffold-*` for colour, type, space and radius, each colour holding its light and dark value: set any in your own CSS to restyle, like `:root { --scaffold-accent: #0f766e; }`. They use the page's font. Each component also takes a `className`.
 
+## Next.js
+
+`@scaffold-llc/sdk/next` keeps your app's users signed in on the server of a Next.js App Router app, with the session in `HttpOnly` cookies that no script on the page can read.
+
+```ts
+// auth.ts
+import { scaffoldAuth } from "@scaffold-llc/sdk/next";
+
+export const { currentUser, signIn, signOut, proxy } = scaffoldAuth({ protect: ["/dashboard"] });
+
+// proxy.ts
+export { proxy } from "./auth";
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+
+// app/dashboard/page.tsx
+export default async function Dashboard() {
+  const user = await currentUser();
+  return <p>Signed in as {user?.email}</p>;
+}
+```
+
+- **`signIn({ email, password })`** and **`verify({ purpose: "magic_link", email, code })`** sign a user in from a Server Function or route handler and answer the user, never the tokens, so the answer is safe to return to a page. A wrong password, an unconfirmed address or a lockout throws a `ScaffoldError`. `saveSession(session)` keeps a session from any other way of signing in, and `signOut()` ends it at Scaffold and deletes the cookies.
+- **`currentUser()`** answers who is signed in, in a server component, route handler or Server Function, or null. It checks the token here, with no call to Scaffold, and also reads an `Authorization: Bearer` header, as the React kit's `getToken` sends. `accessToken()` answers the token itself, for calls that act as the user.
+- **`proxy`** renews a session a minute before its access token expires, so the page sees the new token in the same request, and sends a signed-out visitor of a `protect` path to `signInPath`, `/sign-in` unless you name another, with the path they asked for as `next`. Parallel requests share one renewal, because a refresh token used twice ends its session. A Server Function is a POST to its page, so check `currentUser()` inside each one. On Next.js 15 the file is `middleware.ts` and its function `middleware`.
+- **Settings** come from the variables every deployed app gets: `SCAFFOLD_PROJECT_ID`, `SCAFFOLD_AUTH_SECRET` and `SCAFFOLD_AUTH_URL`. On your machine pass `{ projectId }`.
+
 ## Contributing
 
 This repository mirrors `sdk/` of Scaffold's platform repository, where the API is built. `src/generated` comes from the platform's OpenAPI document and command catalog by `npm run generate`, which only runs there, and its CI fails when the committed output is stale. So a change to the API reaches this SDK in the same merge request that makes it.
