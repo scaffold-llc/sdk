@@ -33,7 +33,7 @@ function session(accessToken: string, expiresIn = 3600): AppSession {
     expires_at: Math.floor(Date.now() / 1000) + expiresIn,
     refresh_token: `sar_${accessToken}`,
     session_id: "ase_01jbz6c4e6g8j0k2m4n6p8r0s2",
-    user: { id: "usr_01jbz6d5f7h9k1m3n5q7s9t1v3", project_id: PROJECT, email: "ada@pinecrest.example", name: "Ada", email_confirmed_at: "2026-11-04T09:30:00Z", created_at: "2026-11-04T09:30:00Z", roles: [] },
+    user: { id: "usr_01jbz6d5f7h9k1m3n5q7s9t1v3", project_id: PROJECT, email: "ada@pinecrest.example", name: "Ada", has_password: true, email_confirmed_at: "2026-11-04T09:30:00Z", created_at: "2026-11-04T09:30:00Z", roles: [] },
   };
 }
 
@@ -51,6 +51,9 @@ const open = () =>
   );
 
 const page = (children: ReactNode) => render(<ScaffoldProvider projectId={PROJECT}>{children}</ScaffoldProvider>);
+
+/** A session of a user who signs in only by emailed link or Google. */
+const passwordless = (accessToken: string): AppSession => ({ ...session(accessToken), user: { ...session(accessToken).user, has_password: false } });
 
 /** Stands in for the browser's modal dialogs, which jsdom lacks, until the returned function puts it back. */
 function stubDialogs() {
@@ -553,13 +556,14 @@ test("Delete account asks for the password in a dialog, and the deleted user is 
 });
 
 test("a user with no password emails themself a link back to the account page, which sets one", async () => {
-  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  localStorage.setItem(KEY, JSON.stringify(passwordless("mine")));
   window.history.replaceState(null, "", "/account");
   answers.push(json(SESSIONS));
   page(<UserProfile />);
   await screen.findByText("This browser");
+  expect(screen.queryByLabelText("Current password")).toBeNull();
   answers.push(json({ email: "ada@pinecrest.example", purpose: "recovery", queued_at: "2026-11-29T10:00:00Z" }));
-  press("Email me a link to set one");
+  press("Set a password");
   await screen.findByText("Check your email: its link brings you back here to set a password.");
   expect(sent[1]).toEqual({ method: "POST", url: `${AUTH}/email`, authorization: null, body: { email: "ada@pinecrest.example", purpose: "recovery", redirect_to: `${window.location.origin}/account` } });
 
@@ -576,6 +580,25 @@ test("a user with no password emails themself a link back to the account page, w
   await screen.findByText("Your password is changed, and you are signed out everywhere else.");
   expect(sent.slice(1, 2)).toEqual([{ method: "POST", url: `${AUTH}/password-reset`, authorization: null, body: { token: "one-time", password: "another horse battery" } }]);
   expect(screen.getByRole("button", { name: "Change password" })).toBeTruthy();
+});
+
+test("a user with no password deletes their account without typing one, and hears when to sign in again", async () => {
+  const restore = stubDialogs();
+  try {
+    localStorage.setItem(KEY, JSON.stringify(passwordless("mine")));
+    answers.push(json(SESSIONS));
+    page(<UserProfile />);
+    await screen.findByText("This browser");
+    press("Delete account");
+    const dialog = within(screen.getByRole("dialog", { name: "Delete your account?" }));
+    expect(dialog.queryByLabelText("Password")).toBeNull();
+    answers.push(json({ error: { type: "forbidden", message: "forbidden: sign in again: a user without a password deletes their account within 10 minutes of signing in" } }, 403));
+    fireEvent.click(dialog.getByRole("button", { name: "Delete account" }));
+    expect((await dialog.findByRole("alert")).textContent).toBe("Sign in again: a user without a password deletes their account within 10 minutes of signing in.");
+    expect(sent.slice(1)).toEqual([{ method: "POST", url: `${AUTH}/user/delete`, authorization: "Bearer mine", body: { current_password: null } }]);
+  } finally {
+    restore();
+  }
 });
 
 test("the checkout button asks the app's server for the price's page as the user, and goes there", async () => {

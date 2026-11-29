@@ -4582,7 +4582,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Delete the signed-in app user's own account, as an app's Delete my account button does. Their email, password and sign-in history are erased and every session ends. A user who has a password sends it. One who signs in only by emailed link or Google has none and sends none. */
+        /** @description Delete the signed-in app user's own account, as an app's Delete my account button does. Their email, password and sign-in history are erased and every session ends. A user who has a password sends it. One who signs in only by emailed link or Google has none and sends none, but must have signed in in the last 10 minutes, so a stolen access token alone cannot delete the account. */
         post: operations["app_auth.account_delete"];
         delete?: never;
         options?: never;
@@ -7360,6 +7360,8 @@ export interface components {
             email: string;
             /** @description When the user proved the address through an email, if they have. */
             email_confirmed_at?: string | null;
+            /** @description Whether they have a password. One who signs in only by emailed link or Google has none until a recovery email sets one. @default false */
+            has_password?: boolean;
             id: components["schemas"]["AppUserId"];
             name?: string | null;
             project_id: components["schemas"]["ProjectId"];

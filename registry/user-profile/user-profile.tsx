@@ -21,6 +21,8 @@ export function UserProfile({ redirectTo, className }: UserProfileProps) {
   // A new password ends the user's other sessions, so the list loads again after one.
   const [changes, setChanges] = useState(0);
   if (!user) return null;
+  // A session kept from before Scaffold said whether the user has a password reads as having one.
+  const hasPassword = user.has_password !== false;
   return (
     <Card className={cn("w-full max-w-lg", className)}>
       <CardHeader>
@@ -32,9 +34,9 @@ export function UserProfile({ redirectTo, className }: UserProfileProps) {
           <dd className="break-words">{user.email}</dd>
         </dl>
         <NameChange name={user.name ?? ""} />
-        <PasswordChange redirectTo={redirectTo} onChanged={() => setChanges((count) => count + 1)} />
+        <PasswordChange hasPassword={hasPassword} redirectTo={redirectTo} onChanged={() => setChanges((count) => count + 1)} />
         <Sessions key={changes} />
-        <DeleteAccount />
+        <DeleteAccount hasPassword={hasPassword} />
       </CardContent>
     </Card>
   );
@@ -93,7 +95,7 @@ function NameChange({ name }: { name: string }) {
   );
 }
 
-function PasswordChange({ redirectTo, onChanged }: { redirectTo?: string; onChanged: () => void }) {
+function PasswordChange({ hasPassword, redirectTo, onChanged }: { hasPassword: boolean; redirectTo?: string; onChanged: () => void }) {
   const { user, recoveryToken, passwordChange, passwordReset, emailSend } = useAuth();
   const heading = useId();
   const change = useAttempt();
@@ -113,30 +115,40 @@ function PasswordChange({ redirectTo, onChanged }: { redirectTo?: string; onChan
     });
   };
   const sendLink = () => email.run(() => emailSend({ email: user!.email, purpose: "recovery", redirect_to: redirectTo ?? window.location.origin + window.location.pathname }));
+  const withoutOne = recoveryToken === null && !hasPassword;
 
   return (
     <section className="grid gap-4 border-t pt-6" aria-labelledby={heading}>
       <h3 id={heading} className="text-sm font-semibold">
         Password
       </h3>
-      <form className="grid gap-4" onSubmit={submit}>
-        {recoveryToken === null && <Field label="Current password" name="current_password" type="password" autoComplete="current-password" required />}
-        <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={10} required hint="At least 10 characters." />
-        <Failure failure={change.failure} />
-        {change.done && (
-          <p role="status" className="text-sm">
-            Your password is changed, and you are signed out everywhere else.
-          </p>
-        )}
-        <Button type="submit" variant="outline" disabled={change.busy}>
-          {recoveryToken === null ? "Change password" : "Set password"}
-        </Button>
-      </form>
-      {recoveryToken === null && (
+      {withoutOne ? (
+        <>
+          <p className="text-muted-foreground text-sm">You sign in with an emailed link or Google, so you have no password yet.</p>
+          <Button variant="outline" disabled={email.busy} onClick={() => void sendLink()}>
+            Set a password
+          </Button>
+        </>
+      ) : (
+        <form className="grid gap-4" onSubmit={submit}>
+          {recoveryToken === null && <Field label="Current password" name="current_password" type="password" autoComplete="current-password" required />}
+          <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={10} required hint="At least 10 characters." />
+          <Failure failure={change.failure} />
+          {change.done && (
+            <p role="status" className="text-sm">
+              Your password is changed, and you are signed out everywhere else.
+            </p>
+          )}
+          <Button type="submit" variant="outline" disabled={change.busy}>
+            {recoveryToken === null ? "Change password" : "Set password"}
+          </Button>
+        </form>
+      )}
+      {recoveryToken === null && hasPassword && (
         <p className="text-muted-foreground text-sm">
-          No password yet, or forgot it?{" "}
+          Forgot it?{" "}
           <Button variant="link" className="h-auto p-0" disabled={email.busy} onClick={() => void sendLink()}>
-            Email me a link to set one
+            Email me a link to set a new one
           </Button>
         </p>
       )}
@@ -150,7 +162,7 @@ function PasswordChange({ redirectTo, onChanged }: { redirectTo?: string; onChan
   );
 }
 
-function DeleteAccount() {
+function DeleteAccount({ hasPassword }: { hasPassword: boolean }) {
   const { accountDelete } = useAuth();
   const heading = useId();
   const [asking, setAsking] = useState(false);
@@ -159,7 +171,7 @@ function DeleteAccount() {
   // Once deleted, the user is signed out and this card renders nothing.
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const password = String(new FormData(event.currentTarget).get("current_password"));
+    const password = String(new FormData(event.currentTarget).get("current_password") ?? "");
     void run(() => accountDelete({ current_password: password || null }));
   };
 
@@ -171,10 +183,14 @@ function DeleteAccount() {
       <p className="text-muted-foreground text-sm">Erases your account and signs you out everywhere. It cannot be undone.</p>
       {asking ? (
         <form className="grid gap-4" onSubmit={submit}>
-          <Field label="Password" name="current_password" type="password" autoComplete="current-password" autoFocus hint="Leave it empty if you sign in only with an emailed link or Google." />
+          {hasPassword ? (
+            <Field label="Password" name="current_password" type="password" autoComplete="current-password" autoFocus />
+          ) : (
+            <p className="text-muted-foreground text-sm">Without a password, this works only in the 10 minutes after you sign in.</p>
+          )}
           <Failure failure={failure} />
           <div className="flex gap-2">
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setAsking(false)}>
+            <Button type="button" variant="outline" disabled={busy} autoFocus={!hasPassword} onClick={() => setAsking(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="destructive" disabled={busy}>

@@ -17,6 +17,8 @@ export function UserProfile({ redirectTo, className }: UserProfileProps) {
   // A new password ends the user's other sessions, so the list loads again after one.
   const [changes, setChanges] = useState(0);
   if (!user) return null;
+  // A session kept from before Scaffold said whether the user has a password reads as having one.
+  const hasPassword = user.has_password !== false;
   return (
     <div {...root} data-wide="">
       <h2 className="scaffold-title">Account</h2>
@@ -25,9 +27,9 @@ export function UserProfile({ redirectTo, className }: UserProfileProps) {
         <dd>{user.email}</dd>
       </dl>
       <NameChange name={user.name ?? ""} />
-      <PasswordChange redirectTo={redirectTo} onChanged={() => setChanges((count) => count + 1)} />
+      <PasswordChange hasPassword={hasPassword} redirectTo={redirectTo} onChanged={() => setChanges((count) => count + 1)} />
       <Sessions key={changes} />
-      <DeleteAccount />
+      <DeleteAccount hasPassword={hasPassword} />
     </div>
   );
 }
@@ -81,7 +83,7 @@ function NameChange({ name }: { name: string }) {
   );
 }
 
-function PasswordChange({ redirectTo, onChanged }: { redirectTo?: string; onChanged: () => void }) {
+function PasswordChange({ hasPassword, redirectTo, onChanged }: { hasPassword: boolean; redirectTo?: string; onChanged: () => void }) {
   const { user, recoveryToken, passwordChange, passwordReset, emailSend } = useAuth();
   const heading = useId();
   const change = useAttempt();
@@ -101,26 +103,36 @@ function PasswordChange({ redirectTo, onChanged }: { redirectTo?: string; onChan
     });
   };
   const sendLink = () => email.run(() => emailSend({ email: user!.email, purpose: "recovery", redirect_to: redirectTo ?? window.location.origin + window.location.pathname }));
+  const withoutOne = recoveryToken === null && !hasPassword;
 
   return (
     <section className="scaffold-section" aria-labelledby={heading}>
       <h3 className="scaffold-subtitle" id={heading}>
         Password
       </h3>
-      <form className="scaffold-form" onSubmit={submit}>
-        {recoveryToken === null && <Field label="Current password" name="current_password" type="password" autoComplete="current-password" required />}
-        <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={10} required hint="At least 10 characters." />
-        {change.failure !== null && <Notice tone="danger">{readable(change.failure)}</Notice>}
-        {change.done && <Notice tone="success">Your password is changed, and you are signed out everywhere else.</Notice>}
-        <Button type="submit" variant="secondary" block disabled={change.busy}>
-          {recoveryToken === null ? "Change password" : "Set password"}
-        </Button>
-      </form>
-      {recoveryToken === null && (
+      {withoutOne ? (
+        <>
+          <p className="scaffold-text">You sign in with an emailed link or Google, so you have no password yet.</p>
+          <Button variant="secondary" block disabled={email.busy} onClick={() => void sendLink()}>
+            Set a password
+          </Button>
+        </>
+      ) : (
+        <form className="scaffold-form" onSubmit={submit}>
+          {recoveryToken === null && <Field label="Current password" name="current_password" type="password" autoComplete="current-password" required />}
+          <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={10} required hint="At least 10 characters." />
+          {change.failure !== null && <Notice tone="danger">{readable(change.failure)}</Notice>}
+          {change.done && <Notice tone="success">Your password is changed, and you are signed out everywhere else.</Notice>}
+          <Button type="submit" variant="secondary" block disabled={change.busy}>
+            {recoveryToken === null ? "Change password" : "Set password"}
+          </Button>
+        </form>
+      )}
+      {recoveryToken === null && hasPassword && (
         <p className="scaffold-text">
-          No password yet, or forgot it?{" "}
+          Forgot it?{" "}
           <TextLink disabled={email.busy} onClick={() => void sendLink()}>
-            Email me a link to set one
+            Email me a link to set a new one
           </TextLink>
         </p>
       )}
@@ -130,7 +142,10 @@ function PasswordChange({ redirectTo, onChanged }: { redirectTo?: string; onChan
   );
 }
 
-function DeleteAccount() {
+/** Scaffold's condition for deleting an account without a password, so a stolen token alone cannot. */
+const WITHOUT_PASSWORD = "Without a password, this works only in the 10 minutes after you sign in.";
+
+function DeleteAccount({ hasPassword }: { hasPassword: boolean }) {
   const { accountDelete } = useAuth();
   const heading = useId();
   const [asking, setAsking] = useState(false);
@@ -153,20 +168,12 @@ function DeleteAccount() {
         open={asking}
         onOpenChange={answer}
         title="Delete your account?"
-        description="Your email, password and sign-ins are erased for good."
+        description={hasPassword ? "Your email, password and sign-ins are erased for good." : `Your email and sign-ins are erased for good. ${WITHOUT_PASSWORD}`}
         confirmLabel="Delete account"
         danger
         onConfirm={() => accountDelete({ current_password: password || null })}
       >
-        <Field
-          label="Password"
-          name="current_password"
-          type="password"
-          autoComplete="current-password"
-          hint="Leave it empty if you sign in only with an emailed link or Google."
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
+        {hasPassword && <Field label="Password" name="current_password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />}
       </ConfirmDialog>
     </section>
   );

@@ -159,7 +159,7 @@ export class AppAuth {
     return user;
   };
 
-  /** Delete the signed-in user's account for good, with their password when they have one, and end the session here. */
+  /** Delete the signed-in user's account for good, with their password when they have one, and end the session here. One without a password must have signed in in the last 10 minutes. */
   readonly accountDelete = async (input: Fields<"app_auth.account_delete"> = {}): Promise<void> => {
     await this.#call("app_auth.account_delete", input, await this.#userToken("accountDelete"));
     this.#save(null);
