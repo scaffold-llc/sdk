@@ -24,7 +24,8 @@ export async function appUserCall<Command extends AppUserCommand>(baseUrl: strin
   });
   const headers: Record<string, string> = { Accept: "application/json", "Scaffold-Version": API_VERSION };
   if (accessToken !== undefined) headers.Authorization = `Bearer ${accessToken}`;
-  const sendsBody = method === "POST" && Object.keys(body).length > 0;
+  // Like the server client: every write sends JSON, an empty object when it has no fields.
+  const sendsBody = method !== "GET" && method !== "DELETE";
   if (sendsBody) headers["Content-Type"] = "application/json";
   let response: Response;
   try {

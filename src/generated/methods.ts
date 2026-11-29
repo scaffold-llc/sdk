@@ -263,6 +263,8 @@ export const COMMANDS = {
     verify: { method: "POST", path: "/v1/projects/{project_id}/auth/verify", appServer: true },
     password_reset: { method: "POST", path: "/v1/projects/{project_id}/auth/password-reset", appServer: true },
     password_change: { method: "POST", path: "/v1/projects/{project_id}/auth/password", appServer: true, userToken: true },
+    account_update: { method: "PATCH", path: "/v1/projects/{project_id}/auth/user", userToken: true },
+    account_delete: { method: "POST", path: "/v1/projects/{project_id}/auth/user/delete", userToken: true },
   },
   email: {
     send: { method: "POST", path: "/v1/projects/{project_id}/email", idempotent: true },
@@ -826,6 +828,10 @@ export interface Methods {
     password_reset(input: operations["app_auth.password_reset"]["parameters"]["path"] & NonNullable<operations["app_auth.password_reset"]["requestBody"]>["content"]["application/json"], options?: RequestOptions & AppServerOptions): Promise<operations["app_auth.password_reset"]["responses"][200]["content"]["application/json"]>;
     /** Change the signed-in app user's password, given the current one. Their other sessions end. `POST /v1/projects/{project_id}/auth/password` */
     password_change(input: operations["app_auth.password_change"]["parameters"]["path"] & NonNullable<operations["app_auth.password_change"]["requestBody"]>["content"]["application/json"], options: RequestOptions & AppServerOptions & AppUserOptions): Promise<operations["app_auth.password_change"]["responses"][200]["content"]["application/json"]>;
+    /** Change the name Scaffold holds for the signed-in app user, so an app's account page needs no table of its own for it. Run it again with the old name to undo it. `PATCH /v1/projects/{project_id}/auth/user` */
+    account_update(input: operations["app_auth.account_update"]["parameters"]["path"] & NonNullable<operations["app_auth.account_update"]["requestBody"]>["content"]["application/json"], options: RequestOptions & AppUserOptions): Promise<operations["app_auth.account_update"]["responses"][200]["content"]["application/json"]>;
+    /** Delete the signed-in app user's own account, as an app's Delete my account button does. Their email, password and sign-in history are erased and every session ends. A user who has a password sends it. One who signs in only by emailed link or Google has none and sends none. `POST /v1/projects/{project_id}/auth/user/delete` */
+    account_delete(input: operations["app_auth.account_delete"]["parameters"]["path"] & NonNullable<operations["app_auth.account_delete"]["requestBody"]>["content"]["application/json"], options: RequestOptions & AppUserOptions): Promise<operations["app_auth.account_delete"]["responses"][200]["content"]["application/json"]>;
   };
   email: {
     /** Email one person from a project's app, like a receipt or a reminder, with the project's name as the sender. It counts against the workspace's monthly quota and the project's 100 an hour. `POST /v1/projects/{project_id}/email` */

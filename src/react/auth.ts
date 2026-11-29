@@ -151,6 +151,20 @@ export class AppAuth {
     await this.#call("app_auth.session_revoke", { session_id: sessionId }, await this.#userToken("sessionRevoke"));
   };
 
+  /** Change the name Scaffold holds for the signed-in user. Every hook shows the new name at once. */
+  readonly accountUpdate = async (input: Fields<"app_auth.account_update">): Promise<AppUser> => {
+    const user = await this.#call("app_auth.account_update", input, await this.#userToken("accountUpdate"));
+    const { session } = this.#snapshot;
+    if (session) this.#save({ ...session, user });
+    return user;
+  };
+
+  /** Delete the signed-in user's account for good, with their password when they have one, and end the session here. */
+  readonly accountDelete = async (input: Fields<"app_auth.account_delete"> = {}): Promise<void> => {
+    await this.#call("app_auth.account_delete", input, await this.#userToken("accountDelete"));
+    this.#save(null);
+  };
+
   /** End the session here and at Scaffold. It ends here even when Scaffold cannot be reached. */
   readonly signOut = async (): Promise<void> => {
     try {
@@ -315,7 +329,8 @@ export class AppAuth {
 
   #show(session: AppSession | null): void {
     const { isLoaded, session: shown } = this.#snapshot;
-    if (!isLoaded || shown?.access_token !== session?.access_token) {
+    const sameUser = JSON.stringify(shown?.user) === JSON.stringify(session?.user);
+    if (!isLoaded || shown?.access_token !== session?.access_token || !sameUser) {
       this.#snapshot = { ...this.#snapshot, isLoaded: true, session };
       for (const listener of this.#listeners) listener();
     }

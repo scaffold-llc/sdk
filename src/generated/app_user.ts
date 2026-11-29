@@ -19,5 +19,7 @@ export const APP_USER_ROUTES = {
   "app_auth.verify": { method: "POST", path: "/v1/projects/{project_id}/auth/verify" },
   "app_auth.password_reset": { method: "POST", path: "/v1/projects/{project_id}/auth/password-reset" },
   "app_auth.password_change": { method: "POST", path: "/v1/projects/{project_id}/auth/password" },
+  "app_auth.account_update": { method: "PATCH", path: "/v1/projects/{project_id}/auth/user" },
+  "app_auth.account_delete": { method: "POST", path: "/v1/projects/{project_id}/auth/user/delete" },
   "realtime.subscribe": { method: "GET", path: "/v1/projects/{project_id}/realtime/channels/{channel}" },
 } as const satisfies Record<string, Route>;

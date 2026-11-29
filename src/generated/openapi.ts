@@ -3968,7 +3968,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description Change the name Scaffold holds for the signed-in app user, so an app's account page needs no table of its own for it. Run it again with the old name to undo it. */
+        patch: operations["app_auth.account_update"];
         trace?: never;
     };
     "/v1/projects/{project_id}/auth/.well-known/jwks.json": {
@@ -4531,6 +4532,23 @@ export interface paths {
         put?: never;
         /** @description Change the signed-in app user's password, given the current one. Their other sessions end. */
         post: operations["app_auth.password_change"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/user/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Delete the signed-in app user's own account, as an app's Delete my account button does. Their email, password and sign-in history are erased and every session ends. A user who has a password sends it. One who signs in only by emailed link or Google has none and sends none. */
+        post: operations["app_auth.account_delete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6697,6 +6715,19 @@ export interface components {
         };
         /** @description An id of any kind, like prj_ for a project. */
         AnyId: string;
+        /** @description The body half of `app_auth.account_delete`. */
+        AppAccountDelete: {
+            /** @description Their password, which a user who has one must send. A user who signs in only by emailed link or Google has none and leaves it out. @default null */
+            current_password?: string | null;
+        };
+        /** @description The body half of `app_auth.account_update`. */
+        AppAccountUpdate: {
+            /**
+             * @description Up to 100 characters. An empty one clears it. Left out, the name stays as it is.
+             * @default null
+             */
+            name?: string | null;
+        };
         AppApproval: {
             access: components["schemas"]["Access"];
             approved_at: string;
@@ -27373,6 +27404,53 @@ export interface operations {
             };
         };
     };
+    "app_auth.account_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.account_update`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppAccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppUser"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     "app_auth.jwks_get": {
         parameters: {
             query?: never;
@@ -29432,6 +29510,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppUser"];
+                };
+            };
+            /** @description A wrong current password answers `wrong_password`. Too many in a row answer `locked`, with `details.locked_until`, and lock the user's sign-in too. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefusedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.account_delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.account_delete`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppAccountDelete"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDeleted"];
                 };
             };
             /** @description A wrong current password answers `wrong_password`. Too many in a row answer `locked`, with `details.locked_until`, and lock the user's sign-in too. */

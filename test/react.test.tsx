@@ -184,8 +184,23 @@ test("signing out ends the session at Scaffold with the user's token, and here",
   open();
   await screen.findByText("ada@pinecrest.example");
   await act(() => auth.signOut());
-  expect(sent).toEqual([{ method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: undefined }]);
+  expect(sent).toEqual([{ method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: {} }]);
   await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
+  await screen.findByText("signed out");
+});
+
+test("a user renames themself, then deletes their account with their password and is signed out", async () => {
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  open();
+  await screen.findByText("ada@pinecrest.example");
+  answers.push(json({ ...session("mine").user, name: "Ada L." }));
+  await act(() => auth.accountUpdate({ name: "Ada L." }));
+  expect(auth.user?.name).toBe("Ada L.");
+  await act(() => auth.accountDelete({ current_password: "a long passphrase" }));
+  expect(sent).toEqual([
+    { method: "PATCH", url: `${AUTH}/user`, authorization: "Bearer mine", body: { name: "Ada L." } },
+    { method: "POST", url: `${AUTH}/user/delete`, authorization: "Bearer mine", body: { current_password: "a long passphrase" } },
+  ]);
   await screen.findByText("signed out");
 });
 
@@ -422,7 +437,7 @@ test("the user button shows who is signed in and signs them out", async () => {
   screen.getByText("ada@pinecrest.example");
   press("Sign out");
   await screen.findByText("signed out");
-  expect(sent).toEqual([{ method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: undefined }]);
+  expect(sent).toEqual([{ method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: {} }]);
   expect(screen.queryByRole("button")).toBeNull();
 });
 
@@ -444,7 +459,7 @@ test("the account card lists where the user is signed in, this browser first, an
   expect(sent).toEqual([
     { method: "GET", url: `${AUTH}/sessions`, authorization: "Bearer mine", body: undefined },
     { method: "DELETE", url: `${AUTH}/sessions/ase_01newer`, authorization: "Bearer mine", body: undefined },
-    { method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: undefined },
+    { method: "POST", url: `${AUTH}/sign-out`, authorization: "Bearer mine", body: {} },
   ]);
 });
 
