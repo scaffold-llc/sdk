@@ -32,6 +32,7 @@ export type AdminLogsBody = components["schemas"]["AdminLogsBody"];
 export type AdminLookReason = components["schemas"]["AdminLookReason"];
 export type AdminMembership = components["schemas"]["AdminMembership"];
 export type AdminOverview = components["schemas"]["AdminOverview"];
+export type AdminOverviewDay = components["schemas"]["AdminOverviewDay"];
 export type AdminPasskeyCheckStartInput = components["schemas"]["AdminPasskeyCheckStartInput"];
 export type AdminPerson = components["schemas"]["AdminPerson"];
 export type AdminPersonDeletion = components["schemas"]["AdminPersonDeletion"];

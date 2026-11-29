@@ -791,7 +791,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Admin only: count accounts, Paid workspaces, apps, suspended apps, deploys and failures in the last 24 hours, and open reports, appeals and incidents. */
+        /** @description Admin only: count accounts, Paid workspaces, apps, suspended apps, deploys and failures in the last 24 hours, and open reports, appeals and incidents, with monthly recurring revenue, failing payments, and 30 days of sign-ups, new subscriptions, plan payments and deploys. */
         get: operations["admin.overview_get"];
         put?: never;
         post?: never;
@@ -6597,6 +6597,8 @@ export interface components {
              * @description Apps not deleted in those workspaces.
              */
             apps: number;
+            /** @description The last 30 days in UTC, oldest first, so today is last. */
+            days: components["schemas"]["AdminOverviewDay"][];
             /**
              * Format: int64
              * @description Deploys started in the last 24 hours.
@@ -6607,6 +6609,15 @@ export interface components {
              * @description Of those, failed.
              */
             failed_deploys_today: number;
+            /** @description What those failed payments come to, per currency. */
+            failing_amount: components["schemas"]["Money"][];
+            /**
+             * Format: int64
+             * @description Subscriptions with a payment that failed and is still owed.
+             */
+            failing_subscriptions: number;
+            /** @description What live Paid subscriptions bring in a month, per currency, a yearly one as a twelfth. */
+            monthly_revenue: components["schemas"]["Money"][];
             /**
              * Format: int64
              * @description Appeals not answered.
@@ -6642,6 +6653,35 @@ export interface components {
              * @description Workspaces not deleted, sandboxes aside.
              */
             workspaces: number;
+        };
+        AdminOverviewDay: {
+            /** @description The UTC day, like 2026-11-29. */
+            day: string;
+            /**
+             * Format: int64
+             * @description Deploys started.
+             */
+            deploys: number;
+            /**
+             * Format: int64
+             * @description Of those, failed.
+             */
+            failed_deploys: number;
+            /**
+             * Format: int64
+             * @description Plan payments taken.
+             */
+            plan_payments: number;
+            /**
+             * Format: int64
+             * @description People who signed up.
+             */
+            sign_ups: number;
+            /**
+             * Format: int64
+             * @description Subscriptions to Paid started.
+             */
+            subscriptions_started: number;
         };
         AdminPasskeyCheckStartInput: {
             /** @description The admin command the answer is for, one that asks for a passkey. */
