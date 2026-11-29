@@ -780,6 +780,7 @@ export type WebhookEndpointDeleted = components["schemas"]["WebhookEndpointDelet
 export type WebhookEndpointId = components["schemas"]["WebhookEndpointId"];
 export type WebhookEventId = components["schemas"]["WebhookEventId"];
 export type WebhookEventType = components["schemas"]["WebhookEventType"];
+export type WebhookFormat = components["schemas"]["WebhookFormat"];
 export type WebhookNotice = components["schemas"]["WebhookNotice"];
 export type WebhookResent = components["schemas"]["WebhookResent"];
 export type WebhookTry = components["schemas"]["WebhookTry"];

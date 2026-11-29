@@ -6073,7 +6073,7 @@ export interface paths {
         /** @description List a project's webhook endpoints, oldest first, without secrets. */
         get: operations["webhook.endpoint_list"];
         put?: never;
-        /** @description Register an https endpoint for a project's deploy and app user events. Each is POSTed signed, under an event id to dedupe by. The signing secret is shown once. */
+        /** @description Register an https, Slack or Discord webhook for a project's deploy, alert and app user events. Its signing secret shows once. */
         post: operations["webhook.endpoint_create"];
         delete?: never;
         options?: never;
@@ -13147,7 +13147,10 @@ export interface components {
             tool_use_id: string;
         };
         WebhookDelivery: {
-            /** @description What each try posts: `id`, `type`, `created_at`, `project_id` and the type's `data`. */
+            /**
+             * @description The event: `id`, `type`, `created_at`, `project_id` and the type's `data`. A `slack` or
+             *     `discord` endpoint is posted it as one line of text.
+             */
             body: unknown;
             created_at: string;
             endpoint_id: components["schemas"]["WebhookEndpointId"];
@@ -13183,6 +13186,7 @@ export interface components {
             disabled_by?: components["schemas"]["WebhookDisabledBy"] | null;
             enabled: boolean;
             event_types: components["schemas"]["WebhookEventType"][];
+            format: components["schemas"]["WebhookFormat"];
             id: components["schemas"]["WebhookEndpointId"];
             project_id: components["schemas"]["ProjectId"];
             url: string;
@@ -13191,6 +13195,8 @@ export interface components {
         WebhookEndpointBody: {
             /** @description The events it takes, at least one. */
             event_types: components["schemas"]["WebhookEventType"][];
+            /** @default event */
+            format?: components["schemas"]["WebhookFormat"];
             /** @description An `https` address without credentials, at most 2048 bytes. */
             url: string;
         };
@@ -13200,6 +13206,7 @@ export interface components {
             enabled?: boolean | null;
             /** @description Replaces the whole list. */
             event_types?: components["schemas"]["WebhookEventType"][] | null;
+            format?: components["schemas"]["WebhookFormat"] | null;
             /** @description Keeps the signing secret. */
             url?: string | null;
         };
@@ -13219,7 +13226,9 @@ export interface components {
         WebhookEndpointId: string;
         WebhookEventId: string;
         /** @description What happened in a project, posted to the endpoints that take its type. */
-        WebhookEventType: "deploy.live" | "deploy.failed" | "deploy.rolled_back" | "app_user.signed_up" | "app_user.deleted" | "ping";
+        WebhookEventType: "deploy.live" | "deploy.failed" | "deploy.rolled_back" | "app_user.signed_up" | "app_user.deleted" | "alert.fired" | "alert.resolved" | "ping";
+        /** @description How an endpoint's posts are written. */
+        WebhookFormat: "event" | "slack" | "discord";
         /** @description An endpoint Scaffold turned off, as its inbox row shows it now. */
         WebhookNotice: {
             /** @description Whether someone turned it on again since. */

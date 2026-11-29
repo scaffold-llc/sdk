@@ -1009,7 +1009,7 @@ export interface Methods {
     remove(input: operations["domain.remove"]["parameters"]["path"], options?: WriteOptions): Promise<operations["domain.remove"]["responses"][200]["content"]["application/json"]>;
   };
   webhook: {
-    /** Register an https endpoint for a project's deploy and app user events. Each is POSTed signed, under an event id to dedupe by. The signing secret is shown once. `POST /v1/projects/{project_id}/webhooks` */
+    /** Register an https, Slack or Discord webhook for a project's deploy, alert and app user events. Its signing secret shows once. `POST /v1/projects/{project_id}/webhooks` */
     endpoint_create(input: operations["webhook.endpoint_create"]["parameters"]["path"] & NonNullable<operations["webhook.endpoint_create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["webhook.endpoint_create"]["responses"][200]["content"]["application/json"]>;
     /** List a project's webhook endpoints, oldest first, without secrets. `GET /v1/projects/{project_id}/webhooks` */
     endpoint_list(input: operations["webhook.endpoint_list"]["parameters"]["path"], options?: RequestOptions): List<operations["webhook.endpoint_list"]["responses"][200]["content"]["application/json"], operations["webhook.endpoint_list"]["responses"][200]["content"]["application/json"][number]>;

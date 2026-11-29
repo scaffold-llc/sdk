@@ -12,6 +12,8 @@ interface WebhookData {
   "deploy.rolled_back": { deploy_id: string; replaced: string | null };
   "app_user.signed_up": { user_id: string };
   "app_user.deleted": { user_id: string };
+  "alert.fired": { alert_id: string; kind: "down" | "errors"; deploy_id: string | null };
+  "alert.resolved": { alert_id: string };
   ping: Record<string, never>;
 }
 
