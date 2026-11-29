@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { ScaffoldError } from "../client.js";
 import type { AppEmailPurpose, AppSession } from "../generated/types.js";
 import { Button, Field, Notice, readable, TextLink } from "./parts.js";
 import { useAuth, useRoot } from "./provider.js";
@@ -30,8 +31,8 @@ export function SignUp({ signInUrl, ...rest }: SignUpProps) {
   return <AuthForm {...rest} component="SignUp" start="sign_up" otherUrl={signInUrl} />;
 }
 
-/** `code` takes the code of a confirmation or magic link email, `reset` a recovery email's code and the new password. */
-type View = "sign_in" | "sign_up" | "magic" | "forgot" | "code" | "reset";
+/** `code` takes the code of a confirmation or magic link email, `confirm` the confirmation code of a user whose right password came before it, `reset` a recovery email's code and the new password. */
+type View = "sign_in" | "sign_up" | "magic" | "forgot" | "code" | "confirm" | "reset";
 
 interface AuthFormProps extends Omit<SignInProps, "signUpUrl"> {
   component: string;
@@ -42,6 +43,7 @@ interface AuthFormProps extends Omit<SignInProps, "signUpUrl"> {
 
 const PASSWORD_HINT = "At least 10 characters.";
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
+const unconfirmed = (error: unknown) => error instanceof ScaffoldError && (error.details as { reason?: string } | undefined)?.reason === "email_not_confirmed";
 
 function AuthForm({ component, start, otherUrl, redirectTo, google = false, onSignIn, className }: AuthFormProps) {
   const root = useRoot(component, "scaffold-card", className);
@@ -91,9 +93,17 @@ function AuthForm({ component, start, otherUrl, redirectTo, google = false, onSi
       await send(purpose);
       setResent(true);
     });
-  const askCode = (purpose: "confirmation" | "magic_link") => {
+  const askCode = (purpose: "confirmation" | "magic_link", next: "code" | "confirm" = "code") => {
     setCodeFor(purpose);
-    go("code");
+    go(next);
+  };
+  const signIn = async (form: FormData) => {
+    try {
+      signedIn(await auth.signIn({ email, password: text(form, "password") }));
+    } catch (caught) {
+      if (!unconfirmed(caught)) throw caught;
+      askCode("confirmation", "confirm");
+    }
   };
 
   const emailField = <Field label="Email" name="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />;
@@ -127,7 +137,7 @@ function AuthForm({ component, start, otherUrl, redirectTo, google = false, onSi
       <div {...root} key={view}>
         <h2 className="scaffold-title">Sign in</h2>
         {withGoogle}
-        <form className="scaffold-form" onSubmit={submit(async (form) => signedIn(await auth.signIn({ email, password: text(form, "password") })))}>
+        <form className="scaffold-form" onSubmit={submit(signIn)}>
           {emailField}
           <Field label="Password" name="password" type="password" autoComplete="current-password" required />
           {notices}
@@ -194,13 +204,19 @@ function AuthForm({ component, start, otherUrl, redirectTo, google = false, onSi
     );
   }
 
-  if (view === "code") {
+  if (view === "code" || view === "confirm") {
     return (
       <div {...root} key={view}>
-        <h2 className="scaffold-title">Check your email</h2>
-        <p className="scaffold-text">
-          We sent a 6-digit code to <strong>{email}</strong>. Enter it here, or open the link in the email.
-        </p>
+        <h2 className="scaffold-title">{view === "confirm" ? "Confirm your email" : "Check your email"}</h2>
+        {view === "confirm" ? (
+          <p className="scaffold-text">
+            Your email is not confirmed yet. Enter the 6-digit code we sent to <strong>{email}</strong> when you signed up, or open the link in that email.
+          </p>
+        ) : (
+          <p className="scaffold-text">
+            We sent a 6-digit code to <strong>{email}</strong>. Enter it here, or open the link in the email.
+          </p>
+        )}
         <form className="scaffold-form" onSubmit={submit(async (form) => signedIn(await auth.verify({ purpose: codeFor, email, code: text(form, "code") })))}>
           {codeField}
           {notices}

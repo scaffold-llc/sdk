@@ -273,6 +273,24 @@ test("a refused sign-in says why in Scaffold's words", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe("The email or password is wrong.");
 });
 
+test("the right password of an unconfirmed address asks for the confirmation code, which signs the user in", async () => {
+  const onSignIn = vi.fn();
+  page(<SignIn onSignIn={onSignIn} />);
+  await screen.findByRole("heading", { name: "Sign in" });
+  fill("Email", "ada@pinecrest.example");
+  fill("Password", "correct horse battery");
+  const message = "forbidden: confirm the email first, through the link or code of its confirmation email";
+  answers.push(json({ error: { type: "forbidden", message, details: { reason: "email_not_confirmed" } } }, 403));
+  press("Sign in");
+  await screen.findByRole("heading", { name: "Confirm your email" });
+  expect(screen.queryByRole("alert")).toBeNull();
+  fill("Code", "123456");
+  answers.push(json(session("confirmed")));
+  press("Continue");
+  await waitFor(() => expect(onSignIn).toHaveBeenCalledWith(expect.objectContaining({ access_token: "confirmed" })));
+  expect(sent[1]).toEqual({ method: "POST", url: `${AUTH}/verify`, authorization: null, body: { purpose: "confirmation", email: "ada@pinecrest.example", code: "123456" } });
+});
+
 test("an emailed code signs in without a password, and its link opens the page the app names", async () => {
   const onSignIn = vi.fn();
   page(<SignIn redirectTo="https://pinecrest.example/welcome" onSignIn={onSignIn} />);

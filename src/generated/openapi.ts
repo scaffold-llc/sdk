@@ -10808,10 +10808,16 @@ export interface components {
             /** @description A passkey's answer to the options from `auth.sign_in`, `auth.sign_in_passkey_start` or `auth.passkey_check_start`. @default null */
             passkey?: components["schemas"]["PasskeyAnswer"] | null;
         };
-        /** @description A 403's body. A `locked` one says in `details` when the lockout ends. */
+        Refusal: components["schemas"]["Lockout"] | {
+            reason: components["schemas"]["RefusedReason"];
+        };
+        /**
+         * @description A 403's body. A `locked` one says in `details` when the lockout ends, and an app sign-in's
+         *     `forbidden` says in `details.reason` when the address is not confirmed yet.
+         */
         RefusedBody: {
             error: {
-                details?: components["schemas"]["Lockout"] | null;
+                details?: components["schemas"]["Refusal"] | null;
                 /** @description Where the docs explain the type. */
                 doc: string;
                 message: string;
@@ -10823,6 +10829,8 @@ export interface components {
                 type: string;
             };
         };
+        /** @description Why a `forbidden` answer refused, when the app can help the person on. */
+        RefusedReason: "email_not_confirmed";
         /** @enum {string} */
         Region: "eu-central";
         RegisterFinishInput: {
@@ -27165,7 +27173,7 @@ export interface operations {
                     "application/json": components["schemas"]["AppSession"];
                 };
             };
-            /** @description A wrong password or code answers `forbidden`, for an unknown email too. Too many wrong ones in a row answer `locked`, with `details.locked_until`. */
+            /** @description A wrong password or code answers `forbidden`, for an unknown email too. Too many wrong ones in a row answer `locked`, with `details.locked_until`. The right password of an address not confirmed yet answers `forbidden` with `details.reason` `email_not_confirmed`, and the code or link of its confirmation email signs the user in. */
             403: {
                 headers: {
                     [name: string]: unknown;

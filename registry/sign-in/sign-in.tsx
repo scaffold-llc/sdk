@@ -1,6 +1,6 @@
 "use client";
 
-import { errorMessage, useAuth, type AppEmailPurpose, type AppSession } from "@scaffold-llc/sdk/react";
+import { errorMessage, ScaffoldError, useAuth, type AppEmailPurpose, type AppSession } from "@scaffold-llc/sdk/react";
 import { useId, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -36,11 +36,12 @@ export function SignUp({ signInUrl, ...rest }: SignUpProps) {
   return <AuthCard {...rest} start="sign_up" otherUrl={signInUrl} />;
 }
 
-/** `code` takes the code of a confirmation or sign-in email, `reset` a recovery email's code and the new password. */
-type View = "sign_in" | "sign_up" | "magic" | "forgot" | "code" | "reset";
+/** `code` takes the code of a confirmation or sign-in email, `confirm` the confirmation code of a user whose right password came before it, `reset` a recovery email's code and the new password. */
+type View = "sign_in" | "sign_up" | "magic" | "forgot" | "code" | "confirm" | "reset";
 
 const PASSWORD_HINT = "At least 10 characters.";
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
+const unconfirmed = (error: unknown) => error instanceof ScaffoldError && (error.details as { reason?: string } | undefined)?.reason === "email_not_confirmed";
 
 function AuthCard({ start, otherUrl, redirectTo, google = false, onSignIn, className }: Omit<SignInProps, "signUpUrl"> & { start: "sign_in" | "sign_up"; otherUrl?: string }) {
   const auth = useAuth();
@@ -87,9 +88,17 @@ function AuthCard({ start, otherUrl, redirectTo, google = false, onSignIn, class
       await send(purpose);
       setResent(true);
     });
-  const askCode = (purpose: "confirmation" | "magic_link") => {
+  const askCode = (purpose: "confirmation" | "magic_link", next: "code" | "confirm" = "code") => {
     setCodeFor(purpose);
-    go("code");
+    go(next);
+  };
+  const signIn = async (form: FormData) => {
+    try {
+      signedIn(await auth.signIn({ email, password: text(form, "password") }));
+    } catch (caught) {
+      if (!unconfirmed(caught)) throw caught;
+      askCode("confirmation", "confirm");
+    }
   };
 
   const emailField = <Field label="Email" name="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />;
@@ -158,7 +167,7 @@ function AuthCard({ start, otherUrl, redirectTo, google = false, onSignIn, class
       "Sign in",
       null,
       withGoogle(
-        <form className="grid gap-4" onSubmit={submit(async (form) => signedIn(await auth.signIn({ email, password: text(form, "password") })))}>
+        <form className="grid gap-4" onSubmit={submit(signIn)}>
           {emailField}
           <Field label="Password" name="password" type="password" autoComplete="current-password" required />
           {notices}
@@ -213,12 +222,18 @@ function AuthCard({ start, otherUrl, redirectTo, google = false, onSignIn, class
     );
   }
 
-  if (view === "code") {
+  if (view === "code" || view === "confirm") {
     return card(
-      "Check your email",
-      <>
-        We sent a 6-digit code to <strong>{email}</strong>. Enter it here, or open the link in the email.
-      </>,
+      view === "confirm" ? "Confirm your email" : "Check your email",
+      view === "confirm" ? (
+        <>
+          Your email is not confirmed yet. Enter the 6-digit code we sent to <strong>{email}</strong> when you signed up, or open the link in that email.
+        </>
+      ) : (
+        <>
+          We sent a 6-digit code to <strong>{email}</strong>. Enter it here, or open the link in the email.
+        </>
+      ),
       <form className="grid gap-4" onSubmit={submit(async (form) => signedIn(await auth.verify({ purpose: codeFor, email, code: text(form, "code") })))}>
         {codeField}
         {notices}
