@@ -40,6 +40,15 @@
       "files": [{ "path": "pricing-table/pricing-table.tsx", "type": "registry:component", "target": "@components/scaffold/pricing-table.tsx" }]
     },
     {
+      "name": "plan-gate",
+      "type": "registry:component",
+      "title": "Plan gate",
+      "description": "Content only users on a plan see, and an upgrade prompt for anyone else: Stripe Checkout for a user on no plan, the billing portal for a plan change or a failed payment. Your server answers the user's plan.",
+      "dependencies": ["@scaffold-llc/sdk"],
+      "registryDependencies": ["button", "card"],
+      "files": [{ "path": "plan-gate/plan-gate.tsx", "type": "registry:component", "target": "@components/scaffold/plan-gate.tsx" }]
+    },
+    {
       "name": "file-upload",
       "type": "registry:component",
       "title": "File upload",

@@ -67,9 +67,9 @@ export interface Live<Data> {
 
 /**
  * What a route of your own server answers to a GET with the signed-in user's access token, loaded again whenever your server publishes to `channel`.
- * The channel only says that something changed and the data comes from your server, so each user sees what your route lets them.
+ * The channel only says that something changed and the data comes from your server, so each user sees what your route lets them. A null `endpoint` loads nothing.
  */
-export function useLive<Data = unknown>(endpoint: string, { channel }: LiveOptions = {}): Live<Data> {
+export function useLive<Data = unknown>(endpoint: string | null, { channel }: LiveOptions = {}): Live<Data> {
   const { auth } = useKit("useLive");
   const { isLoaded, user } = useUser();
   // An answer belongs to the user and route it was loaded for, so the next user never sees the last one's.
@@ -78,7 +78,7 @@ export function useLive<Data = unknown>(endpoint: string, { channel }: LiveOptio
   const load = useRef(() => {});
 
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded || endpoint === null) return;
     let current = true;
     let busy = false;
     let again = false;
@@ -114,10 +114,10 @@ export function useLive<Data = unknown>(endpoint: string, { channel }: LiveOptio
     };
   }, [auth, endpoint, isLoaded, key]);
 
-  useChannel(channel, () => load.current());
+  useChannel(endpoint === null ? undefined : channel, () => load.current());
   const reload = useCallback(() => load.current(), []);
   const mine = answer?.key === key ? answer : null;
-  return { data: mine?.data, isLoading: mine === null, error: mine?.error ?? null, reload };
+  return { data: mine?.data, isLoading: mine === null && endpoint !== null, error: mine?.error ?? null, reload };
 }
 
 export interface LiveListProps<Row> {

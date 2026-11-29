@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CheckoutButton, CustomerPortalButton, FileUpload, LiveList, PricingTable, Protect, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, useChannel, UserButton, UserProfile, type AppSession, type Auth, type RealtimeEvent } from "../src/react/index.js";
+import { CheckoutButton, CustomerPortalButton, FileUpload, LiveList, PlanGate, PricingTable, Protect, ScaffoldProvider, SignedIn, SignedOut, SignIn, SignUp, useAuth, useChannel, UserButton, UserProfile, type AppSession, type Auth, type RealtimeEvent } from "../src/react/index.js";
 
 const PROJECT = "prj_01jbz6b3d5f7h9k1m3n5q7s9t1";
 const KEY = `scaffold.auth.${PROJECT}`;
@@ -402,6 +402,38 @@ test("the billing portal button asks the app's server for the user's portal", as
   fireEvent.click(await screen.findByRole("button", { name: "Manage billing" }));
   await waitFor(() => expect(window.location.hash).toBe("#stripe-portal"));
   expect(sent).toEqual([{ method: "POST", url: "/api/billing-portal", authorization: "Bearer mine", body: {} }]);
+});
+
+test("a plan gate shows its children to a user on the plan, and anyone else the way onto it", async () => {
+  const gate = (
+    <PlanGate plan={["pro", "team"]} priceId="price_pro" signInUrl="/sign-in">
+      <p>reports</p>
+    </PlanGate>
+  );
+  page(gate);
+  await screen.findByRole("heading", { name: "Upgrade to Pro" });
+  screen.getByRole("button", { name: "Upgrade to Pro" });
+  expect(sent).toEqual([]);
+  cleanup();
+
+  localStorage.setItem(KEY, JSON.stringify(session("mine")));
+  answers.push(json({ plan: "team", status: "active" }));
+  page(gate);
+  await screen.findByText("reports");
+  expect(sent).toEqual([{ method: "GET", url: "/api/subscription", authorization: "Bearer mine", body: undefined }]);
+  cleanup();
+
+  answers.push(json({ plan: "pro", status: "past_due" }));
+  page(gate);
+  await screen.findByRole("heading", { name: "Your last payment did not go through" });
+  screen.getByRole("button", { name: "Manage billing" });
+  expect(screen.queryByText("reports")).toBeNull();
+  cleanup();
+
+  answers.push(json({ plan: "starter", status: "active" }));
+  page(gate);
+  await screen.findByText("This is part of the Pro plan. Change your plan in billing.");
+  screen.getByRole("button", { name: "Manage billing" });
 });
 
 test("the pricing table checks out the plan whose button is pressed, and links a plan with nothing to pay", async () => {
