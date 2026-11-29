@@ -68,8 +68,8 @@ export interface Route {
   idempotent?: boolean;
   /** An app user route the app's own server calls with its secret instead of a token. */
   appServer?: boolean;
-  /** An app user route that acts as the user whose access token the call passes. */
-  userToken?: boolean;
+  /** An app user route that acts as the user whose access token the call passes, or may name them another way when `"optional"`. */
+  userToken?: boolean | "optional";
 }
 
 /** A failed call, with the same `type` as the HTTP error body. */
@@ -310,8 +310,8 @@ export class Scaffold {
     const url = this.#url(route, rest);
     const headers: Record<string, string> = { Accept: "application/json", "Scaffold-Version": this.#version };
     if (route.userToken) {
-      if (!options.accessToken) throw new TypeError(`${route.method} ${route.path} acts as one of your app's users, so pass { accessToken }, the one app_auth.sign_in answered`);
-      headers.Authorization = `Bearer ${options.accessToken}`;
+      if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;
+      else if (route.userToken !== "optional") throw new TypeError(`${route.method} ${route.path} acts as one of your app's users, so pass { accessToken }, the one app_auth.sign_in answered`);
     } else if (!route.appServer && this.#token) headers.Authorization = `Bearer ${this.#token}`;
     if (route.appServer) {
       if (options.clientIp !== undefined && this.#appSecret === undefined) throw new TypeError(`clientIp needs appSecret or SCAFFOLD_AUTH_SECRET, so only your server can pass it`);

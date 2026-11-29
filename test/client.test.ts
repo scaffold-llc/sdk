@@ -187,8 +187,15 @@ describe("signing an app's users in from its server", () => {
     expect(sent[2]!.body).toEqual({ refresh_token: "art_1" });
 
     // @ts-expect-error the access token cannot be left out
-    await expect(scaffold.app_auth.sign_out({ project_id: "prj_1" })).rejects.toThrow(/accessToken/);
+    await expect(scaffold.app_auth.user_get({ project_id: "prj_1" })).rejects.toThrow(/accessToken/);
     expect(sent).toHaveLength(3);
+  });
+
+  test("signs a user out by their refresh token once their access token has expired, sending no token of the app's", async () => {
+    await new Scaffold({ token: "scf_live_a" }).app_auth.sign_out({ project_id: "prj_1", refresh_token: "sar_1" });
+    expect(sent.map(({ method, url }) => `${method} ${url.pathname}`)).toEqual(["POST /v1/projects/prj_1/auth/sign-out"]);
+    expect(sent[0]!.headers.get("Authorization")).toBeNull();
+    expect(sent[0]!.body).toEqual({ refresh_token: "sar_1" });
   });
 
   test("refuses a user's address without the secret, before sending anything", async () => {

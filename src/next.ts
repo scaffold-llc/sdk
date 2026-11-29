@@ -135,12 +135,13 @@ export function scaffoldAuth(options: ScaffoldAuthOptions = {}) {
 
     saveSession,
 
-    /** End the session at Scaffold and delete its cookies, in a Server Function or route handler. The cookies go even when Scaffold cannot be reached. */
+    /** End the session at Scaffold and delete its cookies, in a Server Function or route handler. It ends also after the access token has expired, by the refresh token. The cookies go even when Scaffold cannot be reached. */
     signOut: async (): Promise<void> => {
       const jar = await cookies();
-      const token = jar.get(ACCESS_COOKIE)?.value;
+      const accessToken = jar.get(ACCESS_COOKIE)?.value;
+      const refreshToken = jar.get(REFRESH_COOKIE)?.value;
       try {
-        if (token) await scaffold().app_auth.sign_out({ project_id: projectId() }, { accessToken: token });
+        if (accessToken || refreshToken) await scaffold().app_auth.sign_out({ project_id: projectId(), refresh_token: refreshToken }, { accessToken });
       } catch (error) {
         if (!(error instanceof ScaffoldError)) throw error;
       } finally {

@@ -223,7 +223,7 @@ export const COMMANDS = {
     sign_up: { method: "POST", path: "/v1/projects/{project_id}/auth/sign-up", appServer: true },
     sign_in: { method: "POST", path: "/v1/projects/{project_id}/auth/sign-in", appServer: true },
     token_refresh: { method: "POST", path: "/v1/projects/{project_id}/auth/token", appServer: true },
-    sign_out: { method: "POST", path: "/v1/projects/{project_id}/auth/sign-out", userToken: true },
+    sign_out: { method: "POST", path: "/v1/projects/{project_id}/auth/sign-out", userToken: "optional" },
     session_list: { method: "GET", path: "/v1/projects/{project_id}/auth/sessions", items: true, userToken: true },
     session_revoke: { method: "DELETE", path: "/v1/projects/{project_id}/auth/sessions/{session_id}", userToken: true },
     user_get: { method: "GET", path: "/v1/projects/{project_id}/auth/user", userToken: true },
@@ -737,8 +737,8 @@ export interface Methods {
     sign_in(input: operations["app_auth.sign_in"]["parameters"]["path"] & NonNullable<operations["app_auth.sign_in"]["requestBody"]>["content"]["application/json"], options?: RequestOptions & AppServerOptions): Promise<operations["app_auth.sign_in"]["responses"][200]["content"]["application/json"]>;
     /** Trade an app user's refresh token for new tokens. Each refresh token works once: presenting a spent one ends its session, except a retry within 10 seconds whose new tokens were never used. `POST /v1/projects/{project_id}/auth/token` */
     token_refresh(input: operations["app_auth.token_refresh"]["parameters"]["path"] & NonNullable<operations["app_auth.token_refresh"]["requestBody"]>["content"]["application/json"], options?: RequestOptions): Promise<operations["app_auth.token_refresh"]["responses"][200]["content"]["application/json"]>;
-    /** End the session of the app user's access token. `POST /v1/projects/{project_id}/auth/sign-out` */
-    sign_out(input: operations["app_auth.sign_out"]["parameters"]["path"], options: RequestOptions & AppUserOptions): Promise<operations["app_auth.sign_out"]["responses"][200]["content"]["application/json"]>;
+    /** End the session of the app user's access token, or of the refresh token given, which still works once the access token has expired. `POST /v1/projects/{project_id}/auth/sign-out` */
+    sign_out(input: operations["app_auth.sign_out"]["parameters"]["path"] & NonNullable<operations["app_auth.sign_out"]["requestBody"]>["content"]["application/json"], options?: RequestOptions & Partial<AppUserOptions>): Promise<operations["app_auth.sign_out"]["responses"][200]["content"]["application/json"]>;
     /** List the app user's live sessions, marking the one of this access token. `GET /v1/projects/{project_id}/auth/sessions` */
     session_list(input: operations["app_auth.session_list"]["parameters"]["path"], options: RequestOptions & AppUserOptions): List<operations["app_auth.session_list"]["responses"][200]["content"]["application/json"], operations["app_auth.session_list"]["responses"][200]["content"]["application/json"][number]>;
     /** End one of the app user's sessions, like one on a lost device. `DELETE /v1/projects/{project_id}/auth/sessions/{session_id}` */

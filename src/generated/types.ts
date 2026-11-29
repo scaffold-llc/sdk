@@ -107,6 +107,7 @@ export type AppSignInEventExport = components["schemas"]["AppSignInEventExport"]
 export type AppSignInEventFilter = components["schemas"]["AppSignInEventFilter"];
 export type AppSignInEventKind = components["schemas"]["AppSignInEventKind"];
 export type AppSignInMethod = components["schemas"]["AppSignInMethod"];
+export type AppSignOut = components["schemas"]["AppSignOut"];
 export type AppSignUp = components["schemas"]["AppSignUp"];
 export type AppUser = components["schemas"]["AppUser"];
 export type AppUserChanges = components["schemas"]["AppUserChanges"];

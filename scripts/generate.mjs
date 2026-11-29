@@ -17,8 +17,12 @@ const RUNTIME_NAMES = new Set(["Scaffold", "ScaffoldError", "ScaffoldOptions", "
 const APP_SECRET = "Scaffold-App-Secret";
 const CLIENT_IP = "Scaffold-Client-Ip";
 const takesHeader = (operation, name) => (operation.parameters ?? []).some((parameter) => parameter.in === "header" && parameter.name === name);
-/** Whether the call acts as the app user whose access token it carries. */
-const asAppUser = (operation) => (operation.security ?? []).some((scheme) => "appUserAuth" in scheme);
+/** Whether the call acts as the app user whose access token it carries: `true`, or `"optional"` when its input may name the user another way. */
+function asAppUser(operation) {
+  const schemes = operation.security ?? [];
+  if (!schemes.some((scheme) => "appUserAuth" in scheme)) return false;
+  return schemes.some((scheme) => Object.keys(scheme).length === 0) ? "optional" : true;
+}
 
 // The reads that answer a bare array a page at a time: each input field that asks for the next
 // page, and the field of the last item it takes. One with two reads on the way its input asks.
@@ -100,17 +104,17 @@ function method(command) {
   const idempotent = parameters.some((parameter) => parameter.in === "header" && parameter.name === "Idempotency-Key");
   const appServer = takesHeader(operation, APP_SECRET);
   const userToken = asAppUser(operation);
-  const options = [idempotent ? "WriteOptions" : "RequestOptions", ...(takesHeader(operation, CLIENT_IP) ? ["AppServerOptions"] : []), ...(userToken ? ["AppUserOptions"] : [])];
+  const options = [idempotent ? "WriteOptions" : "RequestOptions", ...(takesHeader(operation, CLIENT_IP) ? ["AppServerOptions"] : []), ...(userToken === true ? ["AppUserOptions"] : userToken ? ["Partial<AppUserOptions>"] : [])];
 
   const unbuilt = command.implemented ? "" : " Not built yet, so it answers 501 `not_implemented`.";
   const doc = `${command.description}${unbuilt} \`${method} ${path}\``;
   if (doc.includes("*/")) throw new Error(`${command.name}'s description would end its doc comment`);
-  // The user's access token is the one option a call cannot leave out.
-  const args = `input${required ? "" : "?"}: ${input}, options${userToken ? "" : "?"}: ${options.join(" & ")}`;
+  // The user's access token is the one option a call cannot leave out, unless its input names the user.
+  const args = `input${required ? "" : "?"}: ${input}, options${userToken === true ? "" : "?"}: ${options.join(" & ")}`;
   return {
     resource,
     action,
-    route: `{ method: "${method}", path: "${path}"${paging}${zip ?`, zip: "${zip[0]}"` : ""}${idempotent ? ", idempotent: true" : ""}${appServer ? ", appServer: true" : ""}${userToken ? ", userToken: true" : ""} }`,
+    route: `{ method: "${method}", path: "${path}"${paging}${zip ?`, zip: "${zip[0]}"` : ""}${idempotent ? ", idempotent: true" : ""}${appServer ? ", appServer: true" : ""}${userToken ? `, userToken: ${JSON.stringify(userToken)}` : ""} }`,
     signature: `    /** ${doc} */\n    ${action}(${args}): ${list ? `List<${answer}, ${answer}["data"][number]>` : items ? `List<${answer}, ${answer}[number]>` : `Promise<${answer}>`};`,
   };
 }

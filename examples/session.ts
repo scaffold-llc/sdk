@@ -46,9 +46,9 @@ export async function currentUser(request: Request): Promise<{ id: string; email
 
 // POST /sign-out ends the session, so its refresh token stops working too.
 export async function signOut(request: Request): Promise<Response> {
-  const accessToken = cookieOf(request, "access");
-  // An access token that ran out cannot end its session, so the cookies go either way.
-  if (accessToken) await scaffold.app_auth.sign_out({ project_id }, { accessToken }).catch(() => undefined);
+  // The refresh token ends its session also after the access token ran out. The cookies go either way.
+  const refresh_token = cookieOf(request, "refresh");
+  if (refresh_token) await scaffold.app_auth.sign_out({ project_id, refresh_token }).catch(() => undefined);
   const headers = new Headers({ Location: "/" });
   for (const name of ["access", "refresh"]) headers.append("Set-Cookie", `__Host-${name}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
   return new Response(null, { status: 303, headers });

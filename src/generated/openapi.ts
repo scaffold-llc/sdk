@@ -3895,7 +3895,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description End the session of the app user's access token. */
+        /** @description End the session of the app user's access token, or of the refresh token given, which still works once the access token has expired. */
         post: operations["app_auth.sign_out"];
         delete?: never;
         options?: never;
@@ -6930,6 +6930,11 @@ export interface components {
         AppSignInEventKind: ("signed_up" | "signed_in" | "wrong_password" | "confirmation_sent" | "magic_link_sent" | "password_reset_sent" | "password_reset" | "password_changed" | "signed_out") | "locked";
         /** @description How a session signed in. */
         AppSignInMethod: "password" | "email_link" | "email_code";
+        /** @description The body half of `app_auth.sign_out`, which may be left out. */
+        AppSignOut: {
+            /** @description Ends this token's session instead of the access token's, also once that has expired. */
+            refresh_token?: string | null;
+        };
         /** @description The body half of `app_auth.sign_up`. */
         AppSignUp: {
             email: string;
@@ -26880,7 +26885,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description The body half of `app_auth.sign_out`, which may be left out. */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AppSignOut"];
+            };
+        };
         responses: {
             /** @description What the command answers. */
             200: {
