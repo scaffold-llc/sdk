@@ -23,4 +23,5 @@ export const APP_USER_ROUTES = {
   "app_auth.account_update": { method: "PATCH", path: "/v1/projects/{project_id}/auth/user" },
   "app_auth.account_delete": { method: "POST", path: "/v1/projects/{project_id}/auth/user/delete" },
   "realtime.subscribe": { method: "GET", path: "/v1/projects/{project_id}/realtime/channels/{channel}" },
+  "form.submit": { method: "POST", path: "/v1/projects/{project_id}/forms/{form}" },
 } as const satisfies Record<string, Route>;

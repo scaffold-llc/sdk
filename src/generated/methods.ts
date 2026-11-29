@@ -318,6 +318,11 @@ export const COMMANDS = {
     starter_create: { method: "POST", path: "/v1/workspaces/{workspace_id}/onboarding/starter", idempotent: true },
     starter_remove: { method: "DELETE", path: "/v1/workspaces/{workspace_id}/onboarding/starter", idempotent: true },
   },
+  form: {
+    submit: { method: "POST", path: "/v1/projects/{project_id}/forms/{form}", appServer: true },
+    submission_list: { method: "GET", path: "/v1/projects/{project_id}/form-submissions", list: true },
+    submission_delete: { method: "DELETE", path: "/v1/projects/{project_id}/form-submissions/{submission_id}", idempotent: true },
+  },
   notification: {
     list: { method: "GET", path: "/v1/workspaces/{workspace_id}/notifications", list: true },
     read: { method: "POST", path: "/v1/workspaces/{workspace_id}/notifications/read", idempotent: true },
@@ -924,6 +929,14 @@ export interface Methods {
     starter_create(input: operations["onboarding.starter_create"]["parameters"]["path"] & NonNullable<operations["onboarding.starter_create"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["onboarding.starter_create"]["responses"][200]["content"]["application/json"]>;
     /** Remove what onboarding.starter_create made that nobody changed since: untouched tasks and page are archived and a project never deployed or added to is deleted, each restorable as usual. Changed parts stay, so the workspace can be filled again. `DELETE /v1/workspaces/{workspace_id}/onboarding/starter` */
     starter_remove(input: operations["onboarding.starter_remove"]["parameters"]["path"], options?: WriteOptions): Promise<operations["onboarding.starter_remove"]["responses"][200]["content"]["application/json"]>;
+  };
+  form: {
+    /** Keep what a visitor filled in to a form on a project's site, like a waitlist sign-up or a message, with no server code: any page posts the form here, as a plain HTML form or as JSON. You choose the form's name. Each owner of the workspace gets an email for a project's first 20 of a day. A bot that fills the hidden field `_gotcha` is answered as a person would be, and nothing is kept. A field named for a password or a card number, or holding a card number, is refused. A project takes 100 submissions a month on the Free plan and 5,000 on Paid. `POST /v1/projects/{project_id}/forms/{form}` */
+    submit(input: operations["form.submit"]["parameters"]["path"] & NonNullable<operations["form.submit"]["requestBody"]>["content"]["application/json"], options?: RequestOptions & AppServerOptions): Promise<operations["form.submit"]["responses"][200]["content"]["application/json"]>;
+    /** List what visitors sent to the forms on a project's site, newest first, with each form's name and count, and how many of the month's submissions are used: 100 a month on the Free plan and 5,000 on Paid. A page posts a form to /v1/projects/{project_id}/forms/{form}. `GET /v1/projects/{project_id}/form-submissions` */
+    submission_list(input: operations["form.submission_list"]["parameters"]["path"] & NonNullable<operations["form.submission_list"]["parameters"]["query"]>, options?: RequestOptions): List<operations["form.submission_list"]["responses"][200]["content"]["application/json"], operations["form.submission_list"]["responses"][200]["content"]["application/json"]["data"][number]>;
+    /** Delete one form submission and everything its visitor typed, for spam or when the person asks to be forgotten. `DELETE /v1/projects/{project_id}/form-submissions/{submission_id}` */
+    submission_delete(input: operations["form.submission_delete"]["parameters"]["path"], options?: WriteOptions): Promise<operations["form.submission_delete"]["responses"][200]["content"]["application/json"]>;
   };
   notification: {
     /** List your notifications in a workspace, newest first, by unread or source. `GET /v1/workspaces/{workspace_id}/notifications` */

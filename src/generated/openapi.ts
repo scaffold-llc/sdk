@@ -5174,6 +5174,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/forms/{form}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Keep what a visitor filled in to a form on a project's site, like a waitlist sign-up or a message, with no server code: any page posts the form here, as a plain HTML form or as JSON. You choose the form's name. Each owner of the workspace gets an email for a project's first 20 of a day. A bot that fills the hidden field `_gotcha` is answered as a person would be, and nothing is kept. A field named for a password or a card number, or holding a card number, is refused. A project takes 100 submissions a month on the Free plan and 5,000 on Paid. */
+        post: operations["form.submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/form-submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List what visitors sent to the forms on a project's site, newest first, with each form's name and count, and how many of the month's submissions are used: 100 a month on the Free plan and 5,000 on Paid. A page posts a form to /v1/projects/{project_id}/forms/{form}. */
+        get: operations["form.submission_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/form-submissions/{submission_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Delete one form submission and everything its visitor typed, for spam or when the person asks to be forgotten. */
+        delete: operations["form.submission_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/support/requests": {
         parameters: {
             query?: never;
@@ -8968,6 +9019,57 @@ export interface components {
             leg: number;
             /** @description At most 20000 characters. */
             prompt: string;
+        };
+        /**
+         * @description The body half of `form.submit`'s input, as JSON. A plain HTML form posts its fields
+         *     themselves, as `application/x-www-form-urlencoded`, and is sent back to its site.
+         */
+        FormBody: {
+            /** @description What the visitor filled in, by field name. */
+            fields: {
+                [key: string]: string;
+            };
+        };
+        /** @description A form of the project that has submissions. */
+        FormCount: {
+            form: string;
+            /** Format: int64 */
+            submissions: number;
+        };
+        FormSubmission: {
+            /** @description What the visitor filled in, by field name. */
+            fields: {
+                [key: string]: string;
+            };
+            form: string;
+            id: components["schemas"]["FormSubmissionId"];
+            submitted_at: string;
+        };
+        FormSubmissionDeleted: {
+            submission_id: components["schemas"]["FormSubmissionId"];
+        };
+        FormSubmissionId: string;
+        FormSubmissions: {
+            /** @description Newest first. */
+            data: components["schemas"]["FormSubmission"][];
+            /** @description Every form of the project that has submissions, by name. */
+            forms: components["schemas"]["FormCount"][];
+            has_more: boolean;
+            /**
+             * Format: int64
+             * @description How many a month its plan allows.
+             */
+            monthly_limit: number;
+            /** @description Pass it as `starting_after` for the next page. Absent on the last page. */
+            next_cursor?: components["schemas"]["FormSubmissionId"] | null;
+            /**
+             * Format: int64
+             * @description How many submissions the project took this calendar month (UTC).
+             */
+            this_month: number;
+        };
+        FormSubmitted: {
+            submission_id: components["schemas"]["FormSubmissionId"];
         };
         /** @enum {string} */
         Format: "markdown" | "blocks";
@@ -32011,6 +32113,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnboardingStarterRemoved"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "form.submit": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Only from the app's own server, never a browser: the `SCAFFOLD_AUTH_SECRET` every server app of the project gets. With it the server's own address spends a budget of the app's, 10 times a person's, rather than one shared by all its users. A secret of no project, or of another, answers 401 `unauthorized`. */
+                "Scaffold-App-Secret"?: string;
+                /** @description The IPv4 or IPv6 address of the end user the app's server calls for, which then spends the per-address limits as if they had called. Taken only with `Scaffold-App-Secret`, else it answers 403 `forbidden`; a value that is not one address answers 400 `invalid_request`. */
+                "Scaffold-Client-Ip"?: string;
+            };
+            path: {
+                /** @description The form's name, which the page chooses, like `waitlist`. */
+                form: string;
+                project_id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * @description The body half of `form.submit`'s input, as JSON. A plain HTML form posts its fields
+         *     themselves, as `application/x-www-form-urlencoded`, and is sent back to its site.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormBody"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmitted"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "form.submission_list": {
+        parameters: {
+            query?: {
+                /** @description Only this form's submissions. */
+                form?: string;
+                /** @description 1 to 200, 50 when omitted. */
+                limit?: number;
+                /** @description The `next_cursor` of the page before. */
+                starting_after?: components["schemas"]["FormSubmissionId"];
+            };
+            header?: never;
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmissions"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "form.submission_delete": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+                submission_id: components["schemas"]["FormSubmissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmissionDeleted"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
