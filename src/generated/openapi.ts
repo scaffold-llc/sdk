@@ -784,6 +784,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Admin only: count accounts, Paid workspaces, apps, suspended apps, deploys and failures in the last 24 hours, and open reports, appeals and incidents. */
+        get: operations["admin.overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/gift-code-batches": {
         parameters: {
             query?: never;
@@ -6488,6 +6505,58 @@ export interface components {
         AdminMembership: {
             account: components["schemas"]["AdminWorkspace"];
             role: components["schemas"]["Role"];
+        };
+        AdminOverview: {
+            /**
+             * Format: int64
+             * @description Apps not deleted in those workspaces.
+             */
+            apps: number;
+            /**
+             * Format: int64
+             * @description Deploys started in the last 24 hours.
+             */
+            deploys_today: number;
+            /**
+             * Format: int64
+             * @description Of those, failed.
+             */
+            failed_deploys_today: number;
+            /**
+             * Format: int64
+             * @description Appeals not answered.
+             */
+            open_appeals: number;
+            /**
+             * Format: int64
+             * @description Incidents and maintenance on the status page not yet resolved or completed.
+             */
+            open_incidents: number;
+            /**
+             * Format: int64
+             * @description Abuse reports no decision answers.
+             */
+            open_reports: number;
+            /**
+             * Format: int64
+             * @description Of those, on the Paid plan, subscribed or given.
+             */
+            paid_workspaces: number;
+            /**
+             * Format: int64
+             * @description People with an account, those whose deletion runs included.
+             */
+            people: number;
+            /**
+             * Format: int64
+             * @description Of those, suspended by Scaffold.
+             */
+            suspended_apps: number;
+            /**
+             * Format: int64
+             * @description Workspaces not deleted, sandboxes aside.
+             */
+            workspaces: number;
         };
         AdminPasskeyCheckStartInput: {
             /** @description The admin command the answer is for, one that asks for a passkey. */
@@ -15747,6 +15816,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminActivity"][];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "admin.overview_get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverview"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
