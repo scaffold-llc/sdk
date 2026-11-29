@@ -52,9 +52,17 @@ interface ServerPageButtonProps extends ServerPageProps {
 
 const NO_PAGE = "The page could not be opened. Try again.";
 
-/** A button that asks the app's own server for a page at Stripe, as the signed-in user, and goes there. */
-function ServerPageButton({ component, endpoint, body, signInUrl, variant, block, children, className }: ServerPageButtonProps) {
-  const root = useRoot(component, "scaffold-action", className);
+export interface StripeRedirect {
+  /** Posts `body` to the route as the signed-in user and goes to the page it answers. */
+  open: (body?: Record<string, string>) => Promise<void>;
+  /** True from the click until the page opens or the route fails. */
+  isPending: boolean;
+  /** Why the page did not open, in words for the person. */
+  error: string | null;
+}
+
+/** The checkout and billing buttons' work, for your own button: ask your server's route for a Stripe page as the signed-in user and go there. */
+export function useStripeRedirect(endpoint: string, { signInUrl }: { signInUrl?: string } = {}): StripeRedirect {
   const { getToken } = useAuth();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -68,7 +76,7 @@ function ServerPageButton({ component, endpoint, body, signInUrl, variant, block
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
-  const open = async () => {
+  const open = async (body: Record<string, string> = {}) => {
     setBusy(true);
     setFailure(null);
     try {
@@ -84,13 +92,19 @@ function ServerPageButton({ component, endpoint, body, signInUrl, variant, block
       setBusy(false);
     }
   };
+  return { open, isPending: busy, error: failure };
+}
 
+/** A button that asks the app's own server for a page at Stripe, as the signed-in user, and goes there. */
+function ServerPageButton({ component, endpoint, body, signInUrl, variant, block, children, className }: ServerPageButtonProps) {
+  const root = useRoot(component, "scaffold-action", className);
+  const { open, isPending, error } = useStripeRedirect(endpoint, { signInUrl });
   return (
     <div {...root} data-block={block ? "" : undefined}>
-      <Button variant={variant} block={block} disabled={busy} onClick={() => void open()}>
+      <Button variant={variant} block={block} disabled={isPending} onClick={() => void open(body)}>
         {children}
       </Button>
-      {failure !== null && <Notice tone="danger">{failure}</Notice>}
+      {error !== null && <Notice tone="danger">{error}</Notice>}
     </div>
   );
 }

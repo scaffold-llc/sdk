@@ -1,0 +1,43 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "scaffold",
+  "homepage": "https://scaffold.llc/docs/ui",
+  "items": [
+    {
+      "name": "sign-in",
+      "type": "registry:component",
+      "title": "Sign in and sign up",
+      "description": "SignIn and SignUp cards for an app's own users: password, emailed 6-digit code, confirming the address and resetting a forgotten password, through Scaffold app auth.",
+      "dependencies": ["@scaffold-llc/sdk"],
+      "registryDependencies": ["button", "card", "input", "label"],
+      "files": [{ "path": "sign-in/sign-in.tsx", "type": "registry:component", "target": "@components/scaffold/sign-in.tsx" }]
+    },
+    {
+      "name": "user-button",
+      "type": "registry:component",
+      "title": "User button",
+      "description": "The signed-in user as an avatar with a menu: who they are, your own rows and Sign out.",
+      "dependencies": ["@scaffold-llc/sdk"],
+      "registryDependencies": ["avatar", "dropdown-menu"],
+      "files": [{ "path": "user-button/user-button.tsx", "type": "registry:component", "target": "@components/scaffold/user-button.tsx" }]
+    },
+    {
+      "name": "pricing-table",
+      "type": "registry:component",
+      "title": "Pricing table",
+      "description": "Plans side by side with Stripe Checkout buttons, plus checkout and billing portal buttons on their own. Your server opens the Stripe pages with your Stripe key.",
+      "dependencies": ["@scaffold-llc/sdk"],
+      "registryDependencies": ["button", "card"],
+      "files": [{ "path": "pricing-table/pricing-table.tsx", "type": "registry:component", "target": "@components/scaffold/pricing-table.tsx" }]
+    },
+    {
+      "name": "live-list",
+      "type": "registry:component",
+      "title": "Live list",
+      "description": "Rows from your own server that load again each time your server publishes to a realtime channel, with loading, empty and failed states.",
+      "dependencies": ["@scaffold-llc/sdk"],
+      "registryDependencies": ["button"],
+      "files": [{ "path": "live-list/live-list.tsx", "type": "registry:component", "target": "@components/scaffold/live-list.tsx" }]
+    }
+  ]
+}
