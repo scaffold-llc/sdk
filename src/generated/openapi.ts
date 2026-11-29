@@ -3999,7 +3999,8 @@ export interface paths {
         /** @description List a project's app users in id order, a page at a time, with their status, roles, last sign-in and live sessions, filtered by name or email, status and role. Counts the matches and all users. */
         get: operations["app_auth.user_list"];
         put?: never;
-        post?: never;
+        /** @description Owners only: add a user to a project's app by their email, also while its sign-ups are closed. The email counts as confirmed, so Scaffold keeps them. They sign in with a link or code emailed to them, or set a password from the reset link app_auth.user_email_send sends. */
+        post: operations["app_auth.user_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7247,6 +7248,15 @@ export interface components {
         AppUserConfirmed: {
             confirmed_at: string;
             confirmed_user_id: components["schemas"]["AppUserId"];
+        };
+        /** @description The body half of `app_auth.user_create`. */
+        AppUserCreateBody: {
+            email: string;
+            /**
+             * @description Up to 100 characters.
+             * @default null
+             */
+            name?: string | null;
         };
         AppUserDetails: {
             /** @description When an owner banned them, while the ban lasts. */
@@ -27522,6 +27532,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppUserPage"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.user_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+            };
+            cookie?: never;
+        };
+        /** @description The body half of `app_auth.user_create`. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppUserCreateBody"];
+            };
+        };
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppUser"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */

@@ -124,6 +124,7 @@ export type AppUser = components["schemas"]["AppUser"];
 export type AppUserBanned = components["schemas"]["AppUserBanned"];
 export type AppUserChanges = components["schemas"]["AppUserChanges"];
 export type AppUserConfirmed = components["schemas"]["AppUserConfirmed"];
+export type AppUserCreateBody = components["schemas"]["AppUserCreateBody"];
 export type AppUserDetails = components["schemas"]["AppUserDetails"];
 export type AppUserEmail = components["schemas"]["AppUserEmail"];
 export type AppUserEmailBody = components["schemas"]["AppUserEmailBody"];
