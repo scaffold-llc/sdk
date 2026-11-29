@@ -155,7 +155,7 @@ type CallOptions = WriteOptions & AppServerOptions & Partial<AppUserOptions>;
 
 export interface Scaffold extends Methods {
   source: Methods["source"] & {
-    /** Upload a folder as one zip, sent with `source.upload`. Leaves out `node_modules`, a `target` folder beside a `Cargo.toml`, folders whose name starts with a dot, like `.git`, and `.env`, `.env.local` and `.env.*.local` files, whose values belong in `env.set`. A link is refused. Needs Node. */
+    /** Upload a folder as one zip, sent with `source.upload`. Leaves out `node_modules`, a `target` folder beside a `Cargo.toml`, folders whose name starts with a dot, like `.git`, and `.env`, `.env.local` and `.env.*.local` files, whose values belong in `env.set`. A link is refused. Needs Node, Bun or Deno. */
     upload(input: operations["source.upload"]["parameters"]["path"] & { dir: string }, options?: WriteOptions): ReturnType<Methods["source"]["upload"]>;
   };
   realtime: Methods["realtime"] & {
@@ -338,7 +338,7 @@ export class Scaffold {
         signal?.throwIfAborted();
         const ends = AbortSignal.timeout(timeout);
         // A redirect would carry the app secret to wherever it points, so it fails as unexpected_response.
-        const response = await fetch(url, { method: route.method, headers, body, redirect: "manual", signal: signal ? AbortSignal.any([signal, ends]) : ends });
+        const response = await fetch(url, { method: route.method, headers, body, redirect: "manual", signal: signal ? either(signal, ends) : ends });
         if (response.ok) return await (response.headers.get("Content-Type")?.includes("json") ? response.json() : response.blob());
         error = await failure(response);
         if (error.status === 401 && !route.appServer && !route.userToken && !this.#token) error.message = "no token was sent: pass { token } to new Scaffold() or set SCAFFOLD_TOKEN";
@@ -421,6 +421,19 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** Seconds before retry `attempt + 1` when the answer named no wait: about 0.5, 1, 2 and on, with jitter. */
 const backoff = (attempt: number) => 0.5 * 2 ** attempt * (0.5 + Math.random() / 2);
+
+/** A signal that aborts with the reason of whichever of `signal` and `timeout` aborts first. */
+function either(signal: AbortSignal, timeout: AbortSignal): AbortSignal {
+  // The edge runtime Next.js runs edge routes in has no AbortSignal.any.
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([signal, timeout]);
+  const both = new AbortController();
+  for (const each of [signal, timeout]) {
+    if (each.aborted) both.abort(each.reason);
+    // The timeout always fires, so a long-lived signal keeps no listener past it.
+    else each.addEventListener("abort", () => both.abort(each.reason), { once: true, signal: both.signal });
+  }
+  return both.signal;
+}
 
 /** Waits `seconds`, or until `signal` aborts. */
 const pause = (seconds: number, signal?: AbortSignal) =>

@@ -38,7 +38,7 @@ function crc32(bytes: Uint8Array): number {
 }
 
 /**
- * The folder `dir` as one zip with its files at the root, as `source.upload` takes it. Leaves out `node_modules`, a `target` folder beside a `Cargo.toml`, folders whose name starts with a dot, like `.git`, and local `.env` files. The same folder always gives the same bytes, so uploading it again stores nothing new. Needs Node.
+ * The folder `dir` as one zip with its files at the root, as `source.upload` takes it. Leaves out `node_modules`, a `target` folder beside a `Cargo.toml`, folders whose name starts with a dot, like `.git`, and local `.env` files. The same folder always gives the same bytes, so uploading it again stores nothing new. Needs Node, Bun or Deno.
  */
 export async function zipFolder(dir: string): Promise<ZippedFolder> {
   const { readdir, readFile, stat } = await node<NodeFs>("node:fs/promises");

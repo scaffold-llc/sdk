@@ -457,6 +457,25 @@ describe("errors", () => {
     await expect(sentOnce).rejects.toHaveProperty("name", "AbortError");
   });
 
+  test("a call given a signal is answered, aborted and timed out where AbortSignal.any is missing, as in the runtime Next.js runs edge routes in", async () => {
+    const any = AbortSignal.any;
+    Object.defineProperty(AbortSignal, "any", { value: undefined, configurable: true, writable: true });
+    try {
+      const scaffold = new Scaffold({ token: "scf_live_a" });
+      answers.push(json({ id: "acc_1" }));
+      await expect(scaffold.account.get(undefined, { signal: new AbortController().signal })).resolves.toEqual({ id: "acc_1" });
+
+      vi.stubGlobal("fetch", (_url: URL, init: RequestInit) => new Promise((_resolve, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))));
+      const leaving = new AbortController();
+      const waiting = scaffold.account.get(undefined, { signal: leaving.signal });
+      leaving.abort(new Error("the page moved on"));
+      await expect(waiting).rejects.toThrow("the page moved on");
+      await expect(scaffold.account.get(undefined, { signal: new AbortController().signal, timeout: 10, maxRetries: 0 })).rejects.toMatchObject({ type: "timeout" });
+    } finally {
+      Object.defineProperty(AbortSignal, "any", { value: any, configurable: true, writable: true });
+    }
+  });
+
   test("other failures are not retried", async () => {
     answers.push(failed(409, "stale_version"));
     await expect(new Scaffold({ token: "scf_live_a" }).account.get()).rejects.toMatchObject({ type: "stale_version" });
