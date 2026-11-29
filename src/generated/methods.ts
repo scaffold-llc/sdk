@@ -232,6 +232,8 @@ export const COMMANDS = {
     user_list: { method: "GET", path: "/v1/projects/{project_id}/auth/users", list: true },
     user_show: { method: "GET", path: "/v1/projects/{project_id}/auth/users/{user_id}" },
     user_unlock: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/unlock", idempotent: true },
+    user_ban: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/ban", idempotent: true },
+    user_unban: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/unban", idempotent: true },
     user_update: { method: "PATCH", path: "/v1/projects/{project_id}/auth/users/{user_id}", idempotent: true },
     user_confirm: { method: "POST", path: "/v1/projects/{project_id}/auth/users/{user_id}/confirm", idempotent: true },
     user_roles_set: { method: "PUT", path: "/v1/projects/{project_id}/auth/users/{user_id}/roles", idempotent: true },
@@ -760,6 +762,10 @@ export interface Methods {
     user_show(input: operations["app_auth.user_show"]["parameters"]["path"], options?: RequestOptions): Promise<operations["app_auth.user_show"]["responses"][200]["content"]["application/json"]>;
     /** Owners only: end the 15-minute lock five wrong passwords put on an app user's email. `POST /v1/projects/{project_id}/auth/users/{user_id}/unlock` */
     user_unlock(input: operations["app_auth.user_unlock"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.user_unlock"]["responses"][200]["content"]["application/json"]>;
+    /** Owners only: ban an app user. Every session of theirs ends, and no password, email link, code or Google account signs them in until `app_auth.user_unban`. An access token they already hold works until it expires, within the hour. `POST /v1/projects/{project_id}/auth/users/{user_id}/ban` */
+    user_ban(input: operations["app_auth.user_ban"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.user_ban"]["responses"][200]["content"]["application/json"]>;
+    /** Owners only: lift the ban on an app user, so they sign in again. `POST /v1/projects/{project_id}/auth/users/{user_id}/unban` */
+    user_unban(input: operations["app_auth.user_unban"]["parameters"]["path"], options?: WriteOptions): Promise<operations["app_auth.user_unban"]["responses"][200]["content"]["application/json"]>;
     /** Owners only: correct an app user's name or email, like a mistyped address. A new email makes them unverified and emails it a confirmation: until they confirm, their password does not sign them in, links sent before stop working, and they are deleted 7 days after it unless they confirm. Run it again with the old values to undo it; an email changed back needs confirming again, by the user or app_auth.user_confirm. `PATCH /v1/projects/{project_id}/auth/users/{user_id}` */
     user_update(input: operations["app_auth.user_update"]["parameters"]["path"] & NonNullable<operations["app_auth.user_update"]["requestBody"]>["content"]["application/json"], options?: WriteOptions): Promise<operations["app_auth.user_update"]["responses"][200]["content"]["application/json"]>;
     /** Owners only: mark an app user's email confirmed without their confirmation, for an address you know is theirs. Scaffold then keeps them and the password they signed up with signs them in. The history records who did it. `POST /v1/projects/{project_id}/auth/users/{user_id}/confirm` */

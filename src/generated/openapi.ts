@@ -4041,6 +4041,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/auth/users/{user_id}/ban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Owners only: ban an app user. Every session of theirs ends, and no password, email link, code or Google account signs them in until `app_auth.user_unban`. An access token they already hold works until it expires, within the hour. */
+        post: operations["app_auth.user_ban"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/auth/users/{user_id}/unban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Owners only: lift the ban on an app user, so they sign in again. */
+        post: operations["app_auth.user_unban"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/auth/users/{user_id}/confirm": {
         parameters: {
             query?: never;
@@ -7070,6 +7104,12 @@ export interface components {
              */
             roles: string[];
         };
+        AppUserBanned: {
+            banned_at: string;
+            banned_user_id: components["schemas"]["AppUserId"];
+            /** @description The sessions the ban ended. */
+            ended_session_ids: components["schemas"]["AppSessionId"][];
+        };
         /** @description The body half of `app_auth.user_update`. A field left out stays as it is. */
         AppUserChanges: {
             /** @description A new address is unconfirmed until the confirmation emailed to it proves it. */
@@ -7082,12 +7122,14 @@ export interface components {
             confirmed_user_id: components["schemas"]["AppUserId"];
         };
         AppUserDetails: {
+            /** @description When an owner banned them, while the ban lasts. */
+            banned_at?: string | null;
             created_at: string;
             email: string;
             email_confirmed_at?: string | null;
             /**
              * @description While the email is unconfirmed, when Scaffold deletes the user unless they confirm it
-             *     first: 7 days after they signed up or were last sent an auth email.
+             *     first: 7 days after they signed up or were last sent an auth email. Never while banned.
              */
             expires_at?: string | null;
             id: components["schemas"]["AppUserId"];
@@ -7212,7 +7254,7 @@ export interface components {
             signed_out_at: string;
             signed_out_user_id: components["schemas"]["AppUserId"];
         };
-        AppUserStatus: "verified" | "unverified" | "locked";
+        AppUserStatus: "verified" | "unverified" | "locked" | "banned";
         AppUserSummary: {
             created_at: string;
             email: string;
@@ -7226,6 +7268,10 @@ export interface components {
             /** @description The roles `app_auth.user_roles_set` gave them, in name order. */
             roles: string[];
             status: components["schemas"]["AppUserStatus"];
+        };
+        AppUserUnbanned: {
+            unbanned_at: string;
+            unbanned_user_id: components["schemas"]["AppUserId"];
         };
         AppUserUnlocked: {
             unlocked_at: string;
@@ -27515,6 +27561,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppUserUnlocked"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.user_ban": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+                user_id: components["schemas"]["AppUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppUserBanned"];
+                };
+            };
+            /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedBody"];
+                };
+            };
+            /** @description Over a rate limit. Retry after the seconds in `Retry-After`. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Every failed request answers with this body. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    "app_auth.user_unban": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Retrying with the same key within 24 hours returns the first result; after that the key is forgotten and the request runs again. The same key with another request answers 422 idempotency_key_reused. A command whose secret is shown only once answers 409 secret_shown instead, naming any token it created, and never shows the secret again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project_id: components["schemas"]["ProjectRef"];
+                user_id: components["schemas"]["AppUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the command answers. */
+            200: {
+                headers: {
+                    /** @description The `command_id` of the write that answered, as `change.list` shows its changes. Pass it to `record.undo` or `credit.settle`. A retry under the same Idempotency-Key answers with the first run's. */
+                    "Scaffold-Command-Id": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppUserUnbanned"];
                 };
             };
             /** @description No valid credential. When the console session of the cookie ended, `details` say why and when. */
