@@ -30,7 +30,7 @@ $env:SCAFFOLD_WORKSPACE = "ws_..."
 
 ### 2. Make the app
 
-A deploy builds what the root of the app's folder holds, in this order: a Go app from `go.mod`, a Rust app from `Cargo.toml` and `Cargo.lock`, a Node app from `package.json` or a static site from `index.html`. [Deploy and host](https://scaffold.llc/docs/hosting#apps) says what each needs. An app goes live once it accepts connections on `PORT` within 30 seconds. In an empty folder, this makes a Node app in `app`, started by its `main` file:
+A deploy builds what the root of the app's folder holds, in this order: a Go app from `go.mod`, a Rust app from `Cargo.toml` and `Cargo.lock`, a Python app from `requirements.txt` or `pyproject.toml`, a Node app from `package.json` or a static site from `index.html`. [Deploy and host](https://scaffold.llc/docs/hosting#apps) says what each needs. An app goes live once it accepts connections on `PORT` within 30 seconds. In an empty folder, this makes a Node app in `app`, started by its `main` file:
 
 ```bash
 mkdir app

@@ -1547,7 +1547,7 @@ export interface paths {
         };
         /** @description List a project's uploads of its code, newest first. An upload's sha256 is all deploy.create needs to build it. */
         get: operations["source.list"];
-        /** @description Upload a project's code as one zip, stored once by its hash. Only the newest 5 uploads are kept, and uploading one again makes it the newest. The app's files sit at the zip's root, not in a folder. The first of these there decides what it is: go.mod for a Go app, Cargo.toml and Cargo.lock for a Rust app, package.json with a start script or main file for a Node app, index.html for a static site. Leave out node_modules and target. A file that looks like it holds a secret, like a .env or a live API key, is named in secrets, never its value. Take each value out and upload again: an app reads it from env.set instead, and a static site, which serves its files to anyone, holds only keys meant for browsers. */
+        /** @description Upload a project's code as one zip, stored once by its hash. Only the newest 5 uploads are kept, and uploading one again makes it the newest. The app's files sit at the zip's root, not in a folder. The first of these there decides what it is: go.mod for a Go app, Cargo.toml and Cargo.lock for a Rust app, requirements.txt or pyproject.toml for a Python app, package.json with a start script or main file for a Node app, index.html for a static site. Leave out node_modules, target and .venv. A file that looks like it holds a secret, like a .env or a live API key, is named in secrets, never its value. Take each value out and upload again: an app reads it from env.set instead, and a static site, which serves its files to anyone, holds only keys meant for browsers. */
         put: operations["source.upload"];
         post?: never;
         delete?: never;
@@ -1565,7 +1565,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Upload a project's code as text files by path when you cannot send a zip. Scaffold zips them and stores the zip as source.upload does, under the same limits. Paths start at the app's root, and the first of these there decides what it is: go.mod for a Go app, Cargo.toml and Cargo.lock for a Rust app, package.json with a start script or main file for a Node app, index.html for a static site. Leave out node_modules and target. A file that looks like it holds a secret, like a .env or a live API key, is named in secrets, never its value. Take each value out and upload again: an app reads it from env.set instead, and a static site, which serves its files to anyone, holds only keys meant for browsers. */
+        /** @description Upload a project's code as text files by path when you cannot send a zip. Scaffold zips them and stores the zip as source.upload does, under the same limits. Paths start at the app's root, and the first of these there decides what it is: go.mod for a Go app, Cargo.toml and Cargo.lock for a Rust app, requirements.txt or pyproject.toml for a Python app, package.json with a start script or main file for a Node app, index.html for a static site. Leave out node_modules, target and .venv. A file that looks like it holds a secret, like a .env or a live API key, is named in secrets, never its value. Take each value out and upload again: an app reads it from env.set instead, and a static site, which serves its files to anyone, holds only keys meant for browsers. */
         post: operations["source.upload_files"];
         delete?: never;
         options?: never;
@@ -5695,7 +5695,7 @@ export interface paths {
         /** @description List a project's deploys, newest first. */
         get: operations["deploy.list"];
         put?: never;
-        /** @description Build a project's upload in isolation, a Go, Rust or Node app or a static site, and put it live once it serves. It needs only the sha256 source.upload or source.upload_files answered, or none for the newest upload. It answers the deploy queued, since a build takes minutes: say so, check deploy.get when the person asks rather than in a loop, and call its URL live only once deploy.get says live. The live deploy stays ready for deploy.rollback. A Go, Rust or Node app needs the Paid plan, listens on PORT and takes the env as it is now, plus DATABASE_URL; an optional release command runs first, after a dump of the database. Any earlier deploy of the project that is not live yet fails, so this one replaces it. package.json "scaffold": {"kind": "worker"} makes a Node app a worker: no web page, never sleeps, Paid only. */
+        /** @description Build a project's upload in isolation, a Go, Rust, Python or Node app or a static site, and put it live once it serves. It needs only the sha256 source.upload or source.upload_files answered, or none for the newest upload. It answers the deploy queued, since a build takes minutes: say so, check deploy.get when the person asks rather than in a loop, and call its URL live only once deploy.get says live. The live deploy stays ready for deploy.rollback. An app needs the Paid plan, listens on PORT and takes the env as it is now, plus DATABASE_URL; an optional release command runs first, after a dump of the database. Any earlier deploy of the project that is not live yet fails, so this one replaces it. package.json "scaffold": {"kind": "worker"} makes a Node app a worker: no web page, never sleeps, Paid only. */
         post: operations["deploy.create"];
         delete?: never;
         options?: never;
@@ -5746,7 +5746,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Undo a deploy.create: put an earlier deploy of the project back live, without a rebuild, and its database too with restore_database, which only an owner on the Paid plan may ask. A static site goes back on any plan, a Go, Rust or Node app needs the Paid plan. The deploy it replaces can be rolled back to in turn, and a deploy not yet live fails. While the database is put back, the project's address shows the maintenance page. */
+        /** @description Undo a deploy.create: put an earlier deploy of the project back live, without a rebuild, and its database too with restore_database, which only an owner on the Paid plan may ask. A static site goes back on any plan, a Go, Rust, Python or Node app needs the Paid plan. The deploy it replaces can be rolled back to in turn, and a deploy not yet live fails. While the database is put back, the project's address shows the maintenance page. */
         post: operations["deploy.rollback"];
         delete?: never;
         options?: never;
