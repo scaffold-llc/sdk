@@ -1581,7 +1581,7 @@ export interface paths {
         };
         /** @description List a project's uploads of its code, newest first. An upload's sha256 is all deploy.create needs to build it. */
         get: operations["source.list"];
-        /** @description Upload a project's code as one zip, stored once by its hash. Only the newest 5 uploads are kept, and uploading one again makes it the newest. The app's files sit at the zip's root, not in a folder. The first of these there decides what it is: go.mod for a Go app, Cargo.toml and Cargo.lock for a Rust app, requirements.txt or pyproject.toml for a Python app, package.json with a start script or main file for a Node app, index.html for a static site. Leave out node_modules, target and .venv. A file that looks like it holds a secret, like a .env or a live API key, is named in secrets, never its value. Take each value out and upload again: an app reads it from env.set instead, and a static site, which serves its files to anyone, holds only keys meant for browsers. */
+        /** @description Upload a project's code as one zip, stored once by its hash. Only the newest 5 uploads are kept, and uploading one again makes it the newest. The app's files sit at the zip's root, not in a folder. The first of these there decides what it is: go.mod for a Go app, Cargo.toml and Cargo.lock for a Rust app, requirements.txt or pyproject.toml for a Python app, public/index.php or index.php for a PHP app, package.json with a start script or main file for a Node app (a Bun app beside bun.lock), index.html for a static site. Leave out node_modules, target, .venv and vendor. A file that looks like it holds a secret, like a .env or a live API key, is named in secrets, never its value. Take each value out and upload again: an app reads it from env.set instead, and a static site, which serves its files to anyone, holds only keys meant for browsers. */
         put: operations["source.upload"];
         post?: never;
         delete?: never;
@@ -4684,7 +4684,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Link a project's app to a Stripe account its customer owns and answer its setup page. Rerun for a new page. */
+        /** @description Link a project's app to a Stripe account its customer owns and answer its setup page. The running app restarts with SCAFFOLD_STRIPE_ACCOUNT_ID. Rerun for a new page. */
         post: operations["app_payments.connect_start"];
         delete?: never;
         options?: never;
@@ -4703,7 +4703,7 @@ export interface paths {
         get: operations["app_payments.account_get"];
         put?: never;
         post?: never;
-        /** @description Unlink a project's app from its Stripe account; the customer keeps it. */
+        /** @description Unlink a project's app from its Stripe account, which the customer keeps, and restart the running app without it. */
         delete: operations["app_payments.disconnect"];
         options?: never;
         head?: never;
@@ -5952,7 +5952,7 @@ export interface paths {
         /** @description List a project's deploys, newest first. */
         get: operations["deploy.list"];
         put?: never;
-        /** @description Build a project's upload in isolation, a Go, Rust, Python or Node app or a static site, and put it live once it serves. It needs only the sha256 source.upload or source.upload_files answered, or none for the newest upload. It answers the deploy queued, since a build takes minutes: say so, check deploy.get when the person asks rather than in a loop, and call its URL live only once deploy.get says live. The live deploy stays ready for deploy.rollback. An app needs the Paid plan, listens on PORT and takes the env as it is now, plus DATABASE_URL; an optional release command runs first, after a dump of the database. Any earlier deploy of the project that is not live yet fails, so this one replaces it. package.json "scaffold": {"kind": "worker"} makes a Node app a worker: no web page, never sleeps, Paid only. */
+        /** @description Build a project's upload in isolation, a Go, Rust, Python, PHP, Bun or Node app or a static site, and put it live once it serves. It needs only the sha256 source.upload or source.upload_files answered, or none for the newest upload. It answers the deploy queued, since a build takes minutes: say so, check deploy.get when the person asks rather than in a loop, and call its URL live only once deploy.get says live. The live deploy stays ready for deploy.rollback. An app needs the Paid plan, listens on PORT and takes the env as it is now, plus DATABASE_URL; an optional release command runs first, after a dump of the database. Any earlier deploy of the project that is not live yet fails, so this one replaces it. package.json "scaffold": {"kind": "worker"} makes a Node or Bun app a worker: no web page, never sleeps, Paid only. */
         post: operations["deploy.create"];
         delete?: never;
         options?: never;
@@ -6003,7 +6003,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Undo a deploy.create: put an earlier deploy of the project back live, without a rebuild, and its database too with restore_database, which only an owner on the Paid plan may ask. A static site goes back on any plan, a Go, Rust, Python or Node app needs the Paid plan. The deploy it replaces can be rolled back to in turn, and a deploy not yet live fails. While the database is put back, the project's address shows the maintenance page. */
+        /** @description Undo a deploy.create: put an earlier deploy of the project back live, without a rebuild, and its database too with restore_database, which only an owner on the Paid plan may ask. A static site goes back on any plan, a Go, Rust, Python, PHP, Bun or Node app needs the Paid plan. The deploy it replaces can be rolled back to in turn, and a deploy not yet live fails. While the database is put back, the project's address shows the maintenance page. */
         post: operations["deploy.rollback"];
         delete?: never;
         options?: never;
@@ -10152,12 +10152,17 @@ export interface components {
             kind: components["schemas"]["NotificationKind"];
             /** @description For a mention in a page, where it mentions them now. None once the page was archived. */
             page?: components["schemas"]["PageMention"] | null;
+            /**
+             * @description For a payment or a dispute, the project whose Stripe account it was. None once the
+             *     project was deleted or left the workspace.
+             */
+            payments?: components["schemas"]["PaymentsNotice"] | null;
             /** @description When it last happened. */
             raised_at: string;
             /** @description None while unread. */
             read_at?: string | null;
             source: components["schemas"]["NotificationSource"];
-            /** @description What it is about: the run for an approval, the task for an assignment, the comment, page or record for a mention, the workspace for credits, a low or spent balance and a top-up request, the project for a failed deploy, a database quota, restore or dump, the endpoint for a webhook turned off, and the deploy put back live for a rollback. */
+            /** @description What it is about: the run for an approval, the task for an assignment, the comment, page or record for a mention, the workspace for credits, a low or spent balance and a top-up request, the project for a failed deploy, a database quota, restore or dump, a payment or a dispute, the endpoint for a webhook turned off, the deploy put back live for a rollback, and the person who joined for a teammate, who is also its actor. */
             subject_id: components["schemas"]["AnyId"];
             /**
              * @description For an assignment or mention, the task as it is now. None for credits, a record of
@@ -10187,7 +10192,7 @@ export interface components {
             /** @description 1 to 1000 of your notifications in the workspace. */
             notification_ids: components["schemas"]["NotificationId"][];
         };
-        NotificationKind: "approval" | "assignment" | "mention" | "credits" | "low_balance" | "top_up_request" | "alert" | "deploy_failed" | "rollback" | "database_quota" | "domain_unverified" | "out_of_credits" | "webhook_disabled" | "database_restore" | "database_dump";
+        NotificationKind: "approval" | "assignment" | "mention" | "credits" | "low_balance" | "top_up_request" | "alert" | "deploy_failed" | "rollback" | "database_quota" | "domain_unverified" | "out_of_credits" | "webhook_disabled" | "database_restore" | "database_dump" | "member_joined" | "app_payment" | "app_dispute";
         NotificationPage: {
             data: components["schemas"]["Notification"][];
             has_more: boolean;
@@ -10621,6 +10626,12 @@ export interface components {
             /** @description Where the account's owner signs in to Stripe with their own login. */
             dashboard_url: string;
             project_id: components["schemas"]["ProjectId"];
+        };
+        /** @description The project a payment or a dispute notification is about, as it is now. */
+        PaymentsNotice: {
+            project_id: components["schemas"]["ProjectId"];
+            project_name: string;
+            project_slug: string;
         };
         /**
          * @description Manual pays out only when the owner asks in Stripe.

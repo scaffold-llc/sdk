@@ -486,6 +486,7 @@ export type PaymentRecorded = components["schemas"]["PaymentRecorded"];
 export type PaymentsAccount = components["schemas"]["PaymentsAccount"];
 export type PaymentsCountry = components["schemas"]["PaymentsCountry"];
 export type PaymentsDashboard = components["schemas"]["PaymentsDashboard"];
+export type PaymentsNotice = components["schemas"]["PaymentsNotice"];
 export type PayoutInterval = components["schemas"]["PayoutInterval"];
 export type Payouts = components["schemas"]["Payouts"];
 export type PendingDeletion = components["schemas"]["PendingDeletion"];
